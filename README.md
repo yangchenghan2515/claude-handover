@@ -7,8 +7,8 @@
 [![License: MIT](https://img.shields.io/badge/Code-MIT-green.svg)](LICENSE)
 [![Docs: CC BY 4.0](https://img.shields.io/badge/Docs-CC_BY_4.0-lightgrey.svg)](LICENSE-docs)
 
-> **Seamless session handoff and continuity for Claude Code & Codex CLI.**  
-> Move a heavy, long-running AI coding session into a fresh context window before auto-compact degrades quality — without losing your goal, decisions, dead ends, or source-of-truth results.
+> **Seamless, one-click session handoff and continuity for Claude Code & Codex CLI.**  
+> Move a heavy, long-running AI coding session into a fresh context window before auto-compact degrades quality — without losing your goal, decisions, dead ends, or source-of-truth results. **In the Claude desktop app, you don't even have to type `/handover` or `/pickup` — just click one button.**
 
 ---
 
@@ -18,15 +18,16 @@ Long coding and research sessions degrade as the context window fills up. Waitin
 
 `claude-handover` gives you a structured, disciplined **alternative to auto-compact** made of two paired skills and one lightweight `UserPromptSubmit` hook:
 
-- **`/handover`** — Distills the session into a self-contained `HANDOFF.md` (with source-of-truth pointers, ruled-out dead ends, and unlanded lessons). In the **Claude desktop app**, it automatically starts the fresh relay session and transfers session identity.
-- **`/pickup`** — Restores the thread in a fresh session, surfaces the suggested next step, and hands control back to you (never running destructive or unexpected actions behind your back).
+- **One-click handover in Claude Desktop (no commands to type)** — Once context passes 40% at a clean seam, Claude surfaces a non-blocking **"Hand over"** button. One click writes `HANDOFF.md`, launches a fresh relay session, loads the handover automatically, and transfers session identity — you never need to type `/handover`, `/clear`, or `/pickup`.
+- **`/handover`** — Distills the session into a self-contained `HANDOFF.md` (with source-of-truth pointers, ruled-out dead ends, and unlanded lessons). Also callable manually anytime.
+- **`/pickup`** — Restores the thread in a fresh session, surfaces the suggested next step, and hands control back to you (auto-run in desktop relay sessions; one command in terminal & Codex CLI).
 - **Context-threshold hook** — Watches context usage and reminds Claude to offer a handover at a clean **seam** once context passes **40%** (and urgently at **60%**), without ever interrupting in-flight work.
 
-| Approach | Preserves decisions & dead ends (`Don't do`) | Prevents number drift (`Sources of truth`) | Carries unlanded lessons across handovers | Automatic relay & peer handover (Desktop) |
+| Approach | Preserves decisions & dead ends (`Don't do`) | Prevents number drift (`Sources of truth`) | Carries unlanded lessons across handovers | Zero-command one-click relay (Desktop) |
 |---|:---:|:---:|:---:|:---:|
 | **Auto-compact** | Partially (lossy summary) | No | No | No |
 | **Manual `/clear`** | No (re-explain manually) | No | No | No |
-| **`claude-handover`** | **Yes** | **Yes** (pointers to logs/files) | **Yes** (`To persist` carried from disk) | **Yes** (falls back cleanly in terminal & Codex) |
+| **`claude-handover`** | **Yes** | **Yes** (pointers to logs/files) | **Yes** (`To persist` carried from disk) | **Yes** (click **"Hand over"**; no `/handover` or `/pickup` needed) |
 
 ---
 
@@ -48,21 +49,23 @@ This installs both skills (`handover:handover` & `handover:pickup`, also callabl
 ```mermaid
 flowchart LR
     A["Long session<br/>(Context >= 40%)"] --> B["Hook reminds Claude<br/>at next clean seam"]
-    B --> C["/handover [label]<br/>Writes HANDOFF.md"]
-    C -->|Claude Desktop| D["Auto-starts fresh relay session<br/>& transfers identity"]
-    C -->|Terminal / Codex| E["Run /clear, then<br/>/pickup (or $pickup)"]
-    D --> F["Fresh context window<br/>Ready for next step"]
-    E --> F
+    B -->|Claude Desktop| C1["Click 'Hand over' button<br/>(no commands to type)"]
+    C1 --> D1["Auto-writes HANDOFF.md,<br/>starts relay session & loads it"]
+    B -->|Terminal / Codex| C2["Run /handover [label]<br/>(writes HANDOFF.md)"]
+    C2 --> D2["Run /clear, then<br/>/pickup (or $pickup)"]
+    D1 --> F["Fresh context window<br/>Ready for next step"]
+    D2 --> F
 ```
 
-- **Save & hand over:** run `/handover` (inside a git repo, writes `<repo_root>/HANDOFF.md`; outside a repo, writes `~/.claude/handovers/<label>.md` with interactive label suggestions).
-- **Resume in a fresh session:** in the Claude desktop app, the relay session starts and loads automatically. In terminal or Codex CLI, run `/clear` then `/pickup` (or `$pickup` in Codex).
+- **Claude Desktop (zero-command button flow):** You don't need to type `/handover` or `/pickup` at all. Once context passes 40% at a seam, Claude shows a non-blocking **"Hand over"** button — click it once, and Claude writes `HANDOFF.md`, opens the fresh relay session, loads the handover automatically, transfers identity, and offers an **"Archive"** button for the old session. *(You can still type `/handover` anytime if you want to hand over early.)*
+- **Terminal & Codex CLI:** Run `/handover` (writes `<repo_root>/HANDOFF.md` inside a git repo, or `~/.claude/handovers/<label>.md` outside with interactive label suggestions), then run `/clear` and `/pickup` (or `$handover` / `$pickup` in Codex).
 
 ---
 
 ## Core Highlights
 
-- **Seam-aware reminders (40% / 60%):** The hook adds a lightweight hint once context reaches 40%. Claude only offers a handover at a **seam** — when all in-flight work writes to disk, no subagent is waiting on a reply from this session, stage results are saved, and the next step fits in one sentence. Past 60%, the offer moves to the top of the reply. In the desktop app it appears as a non-blocking **"Hand over"** button. Thresholds never halt work.
+- **One-click handover in Claude Desktop (no commands to memorize):** You never have to type `/handover`, `/clear`, or `/pickup` in the desktop app. When a seam arrives past 40% context, just click the non-blocking **"Hand over"** button — writing `HANDOFF.md`, spinning up the fresh relay session, loading context, and transferring identity all happen automatically.
+- **Seam-aware reminders (40% / 60%):** The hook adds a lightweight hint once context reaches 40%. Claude only offers a handover at a **seam** — when all in-flight work writes to disk, no subagent is waiting on a reply from this session, stage results are saved, and the next step fits in one sentence. Past 60%, the offer moves to the top of the reply. Thresholds never halt work.
 - **Numbers stay in `Sources of truth`:** Instead of copying metrics from summary to summary (where numbers drift), `HANDOFF.md` records exact file paths and locators (logs, result tables, run IDs). The next session reads numbers directly from disk.
 - **Lessons never evaporate (`To persist`):** Fixes, rules, skill tweaks, and unlogged results that haven't been written to a permanent file yet are re-read from disk and carried verbatim from handover to handover until they actually land.
 - **Safe by default (`pickup` stops and waits):** Loading a handover restores context and proposes the `Next step`, then **waits for your go-ahead** — it only auto-continues in a desktop relay session when you explicitly asked to continue or when a verified autonomous mode carries over (and destructive, settings, or publishing steps always wait for you).

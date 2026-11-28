@@ -1,7 +1,7 @@
 {
   "name": "handover",
   "version": "2.0.0",
-  "description": "Structured session handoff and continuity for Claude Code & Codex CLI — an alternative to auto-compact and manual /clear. `handover` writes a self-contained HANDOFF.md (with source-of-truth pointers, ruled-out dead ends, and unlanded lessons) and auto-starts a fresh relay session in the Claude desktop app; `pickup` restores it cleanly; a UserPromptSubmit hook reminds Claude to hand over at 40% / 60% context.",
+  "description": "One-click structured session handoff and continuity for Claude Code & Codex CLI — an alternative to auto-compact and manual /clear. In the Claude desktop app, click one 'Hand over' button (no typing /handover or /pickup) to write HANDOFF.md, launch a fresh relay session, and load it automatically; in terminal & Codex CLI, use /handover + /pickup; a UserPromptSubmit hook reminds Claude at 40% / 60% context.",
   "author": {
     "name": "yangchenghan2515",
     "url": "https://github.com/yangchenghan2515"
