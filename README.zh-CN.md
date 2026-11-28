@@ -2,89 +2,185 @@
 
 [English](README.md) | **简体中文**
 
-两个 Claude Code skill 加一个 hook，把一个越来越长的会话交给新会话接着做，不丢线索。
+[![Claude Code Plugin](https://img.shields.io/badge/Claude_Code-Plugin-6f42c1)](https://github.com/yangchenghan2515/claude-handover)
+[![Codex CLI](https://img.shields.io/badge/Codex_CLI-Compatible-0969da)](#codex-cli)
+[![License: MIT](https://img.shields.io/badge/Code-MIT-green.svg)](LICENSE)
+[![Docs: CC BY 4.0](https://img.shields.io/badge/Docs-CC_BY_4.0-lightgrey.svg)](LICENSE-docs)
 
-- **`handover`**：写一份结构化的 `HANDOFF.md`。在 Claude 桌面版里，它接着自己开接力会话。
-- **`pickup`**：在新会话里载入 `HANDOFF.md`，给出建议的下一步。
-- **hook**：上下文过 40% 和 60% 时，提醒 Claude 提议交接。
-
-两个 skill 配套使用，要一起装。
-
----
-
-## 功能
-
-### `/handover [标签]`
-
-1. 写交接文件。
-   - 在 git 仓库里：写到 `<仓库根>/HANDOFF.md`。别的会话留下的 `HANDOFF.md` 不会被覆盖。
-   - 不在仓库里：写到 `~/.claude/handovers/<标签>.md`。没给标签时，Claude 先给 3–4 个候选标签让你选。同名文件不覆盖，自动加 `-2`、`-3`。
-2. 开下一个会话。
-   - **Claude 桌面版**：在同一个文件夹里开接力会话，让它载入交接文件。接力会话接手旧会话的身份（见下文）。旧会话不再做事，并提议归档自己。
-   - **终端、Codex CLI、普通对话**：打印 `Next: /clear, then /pickup <标签>`。
-
-### `/pickup [标签 | 路径 | list]`
-
-- 不带参数：用 `./HANDOFF.md`；没有就从 `~/.claude/handovers/` 里选（有多份时弹出点选列表）。
-- 载入文件，显示目标、已完成的事和建议的下一步，然后**停下等你指示**。只有在旧会话开出的接力会话里（桌面版），并且你在旧会话里要求过接着做、或者自主模式已经核实并转过来时，才直接执行下一步。删除数据、改设置、对外发布这类步骤仍然等你。
-
-### Claude 什么时候提议交接
-
-上下文到 40% 以后，hook 每个回合给 Claude 加一行提醒。Claude 在下一个**接缝**提议交接。接缝要同时满足：在飞的工作都把输出写进文件；没有子代理在等本会话的消息；本阶段的结果已经落盘；下一步能写成一句话。过 60% 时，提议放在回复的最开头。在桌面版里，提议是一个不挡工作的「交接」按钮。阈值不会停下任何工作。
+> **面向 Claude Code 与 Codex CLI 的无损会话交接与上下文续接方案。**  
+> 在上下文变重、自动压缩（auto-compact）导致失忆之前，把正在进行的长会话完整接力到一个干净的新会话——不丢目标、不丢决策理由、不踩排过的坑，也不丢实验数据和待落盘经验。
 
 ---
 
-## HANDOFF.md 格式
+## 为什么需要 `claude-handover`？
 
-小节标题固定，`pickup` 按标题解析：
+长会话越跑越长时，上下文窗口被历史记录填满、模型逐渐变钝：等触发 **自动压缩（auto-compact）**，关键决策和细节容易被压丢；直接手动 **`/clear`**，又得从头翻记录、重新解释背景。
 
-| 小节 | 内容 |
-|---|---|
-| `Goal` | 一句话目标 |
-| `Status` | 已完成、进行中、没开始 |
-| `Files touched` | 改过的文件和一句理由 |
-| `Sources of truth` | 数字所在的日志和结果文件的指针。下一个会话从这里读数字，不从 `Status` 抄 |
-| `Key decisions` | 选了 X 没选 Y，因为 Z |
-| `Open threads / blockers` | 未决问题、还在跑的工作和它的输出位置 |
-| `Next step` | 一句能直接执行的话 |
-| `Don't do` | 已经排除的死路 |
-| `To persist` | 还没写进长期文件的修补、经验和结果。每次交接都原样带过去，直到落地 |
-| `Identity` | 只在桌面版：这条线的名字、上一个会话、开着的自主模式、要通知的对端会话 |
+`claude-handover` 提供了一套结构化、可复现的 **替代自动压缩的会话交接工作流**，由两个配套 skill 和一个轻量级 `UserPromptSubmit` hook 组成：
 
-**语言**：固定记号保持英文，方便 `pickup` 匹配：标题行的 `# HANDOFF —`、`_Scope:` 和 `loaded from:`、小节标题、`Identity` 的字段名和子键，以及 `on`、`off`、`none` 这类取值（完整清单见 skill 的 Language 一节）。其余内容跟随你使用的语言。
+- **`/handover`** — 把当前会话整理为自包含的 `HANDOFF.md`（含事实源指针、已排除死路与待落盘经验）。在 **Claude 桌面版** 中，还会直接开启新的接力会话并完成身份交接。
+- **`/pickup`** — 在干净的新会话里载入交接文件，展示目标、进展和建议的下一步，然后把控制权交还给你（不会背着你擅自执行危险操作）。
+- **上下文阈值 hook** — 实时监测上下文占用，在达到 **40%**（以及 **60%**）后的合适**接缝**提醒 Claude 提议交接，且从不打断正在进行的工作。
+
+| 方式 | 保留决策理由与死路（`Don't do`） | 防止数据/指标漂移（`Sources of truth`） | 跨多轮交接保留未落盘经验 | 自动开接力会话与身份继承（桌面版） |
+|---|:---:|:---:|:---:|:---:|
+| **自动压缩（auto-compact）** | 部分保留（有损摘要） | 否 | 否 | 否 |
+| **手动 `/clear`** | 否（需人工重述） | 否 | 否 | 否 |
+| **`claude-handover`** | **是** | **是**（指向磁盘日志与结果文件） | **是**（`To persist` 从磁盘原样续传） | **是**（终端与 Codex 下自动优雅降级） |
 
 ---
 
-## 身份继承：新会话接手这条线
+## 快速开始
 
-在桌面版里，别的会话可能正在和要交接的会话通信。有了 `Identity`：
+### 1. 作为 Claude Code 插件安装（推荐）
 
-- 接力会话给每个对端发一条消息：「这条线现在由本会话负责」。之后对端的回复就发到接力会话。
-- 这条线还要用的子会话，交接时先 detach，归档旧会话时不会被连带归档。
-- 旧会话不转发。别的会话发来消息，它回一句，指向接力会话；通知不回。你本人在旧会话里发话，它照常帮你做。
-
-## 自主模式（可选）
-
-有的用户让会话在一个常驻模式里跑，规则由自己定。例如夜间模式：Claude 遇到选择取默认值并记录，不提问。这两个 skill 不定义这种模式。如果你有：
-
-- 把规则写进一个文件。文件里写明怎么开启、怎么结束、日志记在哪里。
-- 这种模式下的会话交接时，`Identity` 记下模式、规则文件和你开启时的原话。接力会话在旧会话记录里核到原话，续上模式，并直接执行下一步，不等你。
-- 模式里照常显示交接和归档按钮：它们是会话管理，不是工作上的抉择。
-
-没有规则文件时，这部分不起作用。
-
----
-
-## 安装
-
-### 作为 Claude Code 插件
-
-```
+```text
 /plugin marketplace add yangchenghan2515/claude-handover
 /plugin install handover@claude-handover
 ```
 
-插件会装好两个 skill，并注册 hook。skill 列表里显示为 `handover:handover` 和 `handover:pickup`，短命令 `/handover`、`/pickup` 也能用。
+插件会自动装好两个 skill（列表中显示为 `handover:handover` 与 `handover:pickup`，短命令 `/handover`、`/pickup` 同样可用）并注册上下文提醒 hook。*两个 skill 配套使用，需要一起安装。*
+
+> 需要**手动软链安装**或用于 **Codex CLI**？见下方 [完整安装与配置](#安装与配置)。
+
+### 2. 日常使用流程
+
+```mermaid
+flowchart LR
+    A["长会话进行中<br/>(上下文 >= 40%)"] --> B["Hook 在下一个接缝<br/>提醒提议交接"]
+    B --> C["/handover [标签]<br/>写出 HANDOFF.md"]
+    C -->|Claude 桌面版| D["自动开启新接力会话<br/>并接管身份与对端会话"]
+    C -->|终端 / Codex CLI| E["执行 /clear 后<br/>运行 /pickup (或 $pickup)"]
+    D --> F["干净的新上下文窗口<br/>无损接着推进"]
+    E --> F
+```
+
+- **写交接**：输入 `/handover`（在 git 仓库内写到 `<仓库根>/HANDOFF.md`；仓库外写到 `~/.claude/handovers/<标签>.md`，不传标签时会自动给出 3–4 个候选标签供点选）。
+- **在新会话接手**：Claude 桌面版会自动开新会话并载入；在终端或 Codex CLI 中，运行 `/clear` 后再执行 `/pickup`（Codex 中为 `$pickup`）。
+
+---
+
+## 核心亮点
+
+- **40% / 60% 接缝式提醒，绝不乱打断**：上下文到 40% 后，hook 在每个回合给 Claude 加一行轻提示；Claude 只在下一个**接缝（seam）**提议交接——即在飞工作都把输出写进文件、没有子代理在等本会话消息、当前阶段结果已落盘、且下一步能写成一句话。超过 60% 时，提议移至回复最开头；桌面版以不阻塞工作的「交接」按钮呈现。阈值不会暂停任何任务。
+- **数字只信源头（`Sources of truth`）**：为了避免指标和实验数字在多次交接摘要里越抄越歪，`HANDOFF.md` 只记录日志、结果文件和 run ID 的精确路径与定位符，下一个会话直接回源文件核数。
+- **经验跨会话不丢失（`To persist`）**：还没来得及写入 skill、`CLAUDE.md`、规则文件或实验日志的修补与教训，每次交接都会从磁盘重读并原样带到下一份交接中，直到真正落地。
+- **默认安全可控（载入即停）**：`/pickup` 载入后会清晰呈现目标、进度和建议的下一步，然后**停下等你指示**；仅在桌面版由旧会话拉起的接力会话里，且你在旧会话明确要求继续、或自主模式核实转入时才自动执行（涉及删除数据、修改设置、对外发布等动作一律等你确认）。
+- **跨工具兼容**：在 **Claude 桌面版** 支持自动起新会话与多会话身份继承；在 **Claude Code 终端** 与 **Codex CLI** 中平滑退回 `/clear` + `/pickup` 工作流。
+
+---
+
+## 命令说明
+
+### `/handover [标签]`
+
+1. **安全写出交接文件**：
+   - **在 git 仓库里**：写到 `<仓库根>/HANDOFF.md`。别的会话留下的 `HANDOFF.md` 不会被覆盖。
+   - **不在仓库里（临时/跨仓库会话）**：写到 `~/.claude/handovers/<标签>.md`。没给标签时，Claude 先给出 3–4 个具体候选标签让你选；同名文件不覆盖，自动追加 `-2`、`-3`。
+2. **开启下一个会话**：
+   - **Claude 桌面版**：在同一文件夹自动开启接力会话，指示其载入交接文件并接手身份；旧会话停止作为工作线行动，并提议归档自己。
+   - **终端、Codex CLI、普通对话**：打印 `Next: /clear, then /pickup <标签>`（Codex 为 `$pickup`）。
+
+### `/pickup [标签 | 路径 | list]`
+
+- **不带参数**：优先使用当前目录的 `./HANDOFF.md`；否则从 `~/.claude/handovers/` 查找（有多份时弹出附带每份目标说明的点选列表）。
+- **`/pickup list`**：按修改时间倒序列出 `~/.claude/handovers/` 中的全部交接文件。
+- **`/pickup <标签>` / `/pickup <绝对路径>`**：直接载入指定交接文件。
+- 载入后简要展示目标、已完成事项、需先核对的 `Sources of truth`、待落盘的 `To persist` 与建议的 `Next step`，随后**停下等你指示**。
+
+---
+
+## `HANDOFF.md` 格式规范
+
+小节标题保持固定英文，方便 `pickup` 稳定解析；正文跟随你使用的语言：
+
+| 小节 | 内容 |
+|---|---|
+| `Goal` | 一句话目标 |
+| `Status` | 已完成、进行中、未开始的具体状态 |
+| `Files touched` | 改过的文件路径与一句理由（后续按需重读，始终以磁盘为准） |
+| `Sources of truth` | 数字所在的日志、结果文件与 run ID 指针；下一会话从源文件读数，不从 `Status` 抄 |
+| `Key decisions` | 选了 X 没选 Y，因为 Z |
+| `Open threads / blockers` | 未决问题、还在跑的后台工作及其输出文件位置 |
+| `Next step` | 一句可直接执行的下一步动作 |
+| `Don't do` | 已经排除的死路和用户纠偏，防止下一会话重复踩坑 |
+| `To persist` | 还没写进长期文件的修补、经验和结果；每次交接原样续传，直到落地 |
+| `Identity` | *（仅桌面版）* 这条工作线的名称、上一个会话、开启中的自主模式、要通知的对端会话 |
+
+<details>
+<summary><strong>查看一份精简的 <code>HANDOFF.md</code> 示例</strong>（点击展开）</summary>
+
+```markdown
+# HANDOFF — payments-retry-refactor (2026-11-28 14:20)
+
+_Scope: repo:billing-service; loaded from: none_
+
+## Goal
+将临时的支付重试逻辑重构为支持幂等键的指数退避 Worker。
+
+## Status
+- 已完成：新增幂等键字段与数据库迁移脚本，单元测试通过。
+- 进行中：正在将退避调度器接入 `src/workers/charge.py`。
+- 未开始：补齐重复 Webhook 投递的集成测试。
+
+## Files touched
+- `migrations/042_idempotency_key.sql` — 为 `charges` 表增加唯一幂等键约束
+- `src/workers/charge.py` — 接入 `RetryPolicy`（进行中）
+
+## Sources of truth
+- `/tmp/pytest-billing-20261128.log` § `test_charge_retry` — 基线延迟与通过数
+
+## Key decisions
+- 选用 PostgreSQL advisory lock 而非 Redis 锁，因为计费流程本身就在同一个 Postgres 事务边界内。
+
+## Open threads / blockers
+- 端到端测试前还需要轮换 staging 环境的 Stripe webhook secret。
+
+## Next step
+完成 `src/workers/charge.py` 中 `process_charge()` 对 `RetryPolicy` 的接入，并运行 `pytest tests/test_charge.py`。
+
+## Don't do
+- 不要对 HTTP 402（银行卡被拒）进行重试；用户已确认仅重试 429 与 5xx。
+
+## To persist
+- `CLAUDE.md` — 补充说明 `pytest tests/integration` 需要本地 5433 端口的 Postgres — cause: 本会话踩了两次连接被拒
+```
+
+</details>
+
+**语言规则**：固定记号保持英文以便 `pickup` 匹配，包括标题行的 `# HANDOFF —`、`_Scope:` 与 `loaded from:`、小节标题、`Identity` 字段名与子键，以及 `on`、`off`、`none` 等取值（完整清单见 [skills/handover/SKILL.md](skills/handover/SKILL.md) 的 Language 一节）。其余正文全部跟随你的对话语言。
+
+---
+
+## 桌面版进阶能力：身份继承与自主模式
+
+### 身份继承：让新会话无缝接手这条线
+
+在 Claude 桌面版中，其他会话可能正在与当前会话协作通信。借助 `Identity`：
+
+- 接力会话会主动通知每个活跃对端：「这条线现在由本会话负责」，后续回复自动发往接力会话。
+- 这条线仍需保留的子会话会先被 detach，避免归档旧会话时被连带归档。
+- 旧会话不再代劳或转发：收到其他会话消息时只回复一次指向接力会话；后台通知不回复；但如果你本人在旧会话里发话，它仍会照常帮你处理。
+
+### 自主模式（可选扩展点）
+
+如果你在某个自定义的常驻规则模式下工作（例如夜间值守模式：遇到选择取默认值并记录日志而不打断提问）：
+
+- 将该模式的规则写入单独文件（写明如何开启、如何结束、日志路径）。`claude-handover` 本身不内置或写死任何具体模式。
+- 交接时，`Identity` 记录模式名、规则文件路径以及你开启模式时的原话。
+- 接力会话会在旧会话记录中核实你的原话，核验通过后才续上该模式并直接执行下一步。
+- 交接和归档按钮在模式中照常显示（它们属于会话管理，不属于工作抉择）。没有规则文件时，此机制不会生效。
+
+---
+
+## 安装与配置
+
+### 作为 Claude Code 插件
+
+```text
+/plugin marketplace add yangchenghan2515/claude-handover
+/plugin install handover@claude-handover
+```
 
 ### 手动安装（软链）
 
@@ -95,19 +191,27 @@ ln -s ~/claude-handover/skills/handover ~/.claude/skills/handover
 ln -s ~/claude-handover/skills/pickup ~/.claude/skills/pickup
 ```
 
-再在 `~/.claude/settings.json` 里加上 hook（已有 `"hooks"` 时并进去）：
+再将上下文提醒 hook 合并进 `~/.claude/settings.json`（如已有 `"hooks"` 字段请合并进去）：
 
 ```json
 "hooks": {
   "UserPromptSubmit": [
-    { "hooks": [ { "type": "command", "command": "python3 ~/claude-handover/hooks/ctx_handover_hint.py", "timeout": 5 } ] }
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "python3 ~/claude-handover/hooks/ctx_handover_hint.py",
+          "timeout": 5
+        }
+      ]
+    }
   ]
 }
 ```
 
 ### Codex CLI
 
-Codex 从 `~/.codex/skills/` 加载 skill。先按上面「手动安装」克隆仓库，再运行：
+Codex 从 `~/.codex/skills/` 加载 skill。先按上方「手动安装」克隆仓库，再执行：
 
 ```bash
 mkdir -p ~/.codex/skills
@@ -115,39 +219,31 @@ ln -s ~/claude-handover/skills/handover ~/.codex/skills/handover
 ln -s ~/claude-handover/skills/pickup ~/.codex/skills/pickup
 ```
 
-之后用 `$handover`、`$pickup` 调用（Codex 用 `$` 调 skill）。交接后先运行 `/clear`，再运行 `$pickup`。Codex 没有 hook，所以没有上下文提醒。
+之后使用 `$handover` 与 `$pickup` 调用（Codex 用 `$` 触发 skill）。交接后先运行 `/clear`，再运行 `$pickup`。*（Codex CLI 暂无 `UserPromptSubmit` hook，因此不提供自动上下文提醒。）*
 
-### 上下文窗口
+### 上下文窗口配置（`CTX_WINDOW`）
 
-hook 默认按 200k 窗口算，上下文超过 200k 后改按 1M 算。所以在 1M 窗口下，200k 之前的提醒会偏早。在 `~/.claude/settings.json` 里写上实际窗口：
+hook 默认按 **200k** 窗口计算，上下文超过 200k 后自动改按 **1M** 计算；因此在 1M 窗口下，200k 之前的提醒会偏早。可在 `~/.claude/settings.json` 中显式设置实际窗口大小：
 
 ```json
 "env": { "CTX_WINDOW": "1000000" }
 ```
 
-只写数字。写成别的值会被忽略，hook 会在提醒里标明百分比是估的。
-
-hook 需要 `python3`。它不会挡住你的输入：出任何错都不输出。
+只填纯数字；非纯数字会被忽略，hook 会在提醒中标注百分比为估算值。hook 依赖 `python3`，发生任何异常时静默退出，绝不阻塞你的输入。
 
 ---
 
 ## 已知局限
 
-**无人在场时不能自动交接。** 没有人在键盘前时，skill 不能自己写交接、开接力会话。
-
-- 桌面版只在你本人发话的回合里允许开会话（`start_session`）。后台通知或别的会话消息触发的回合里，调用会被拒绝（2026-11-15 在子代理回合实测；2026-11-19 在通知回合实测，被 auto mode 的权限检查拒绝）。
-- 结果：无人值守时，Claude 在 recap 里写「该交接了」，显示一个不挡工作的「交接」按钮，工作照常进行。你点按钮或发话时才交接。没人理会时，会话一直跑到自动压缩。
-- 以后应用版本或权限规则放开了这种回合，先在通知回合里实测一次，再改 skill。
-
-**信任边界。** `pickup` 把交接文件当作你自己上一个会话留下的指令。只载入你或你自己的会话写的文件；不要把 `HANDOFF.md` 提交到公开仓库，它可能含有你工作中的路径和结果。
-
-**只在桌面版有的部分。** 身份继承、自动开接力会话、按钮和归档，都用桌面版的会话工具。在终端或 Codex 里，skill 退回到打印 `/clear` 和 `/pickup`，提议交接也改成回复里的一行字，没有按钮。
+- **无人在场时不能自动交接**：没有人在键盘前时，skill 无法自行写交接并拉起接力会话。Claude 桌面版只在用户本人发话触发的回合允许调用 `start_session`；后台通知或其他会话消息触发的回合会被拒绝（2026-11-15 于子代理回合实测，2026-11-19 于通知回合实测被 auto mode 权限检查拒绝）。因此无人值守时，Claude 会在 recap 中写「该交接了」、展示不阻塞工作的「交接」按钮并继续工作，直到你点击或发话（否则运行至自动压缩）。如后续版本或权限规则放开此限制，请先在通知回合实测后再修改 skill。
+- **信任边界**：`pickup` 会将 `HANDOFF.md` 视为你自己上一个会话留下的指令。请只载入你本人或你自己的会话生成的文件，且**不要将 `HANDOFF.md` 提交到公开仓库**（其中可能包含本地路径与工作结果）。
+- **桌面版专属能力**：身份继承、自动开启接力会话、交接/归档按钮依赖 Claude 桌面版的会话工具；在终端或 Codex CLI 中，skill 会自动退回打印 `/clear` + `/pickup`（或 `$pickup`），并将交接提议改为回复中的一行文字。
 
 ---
 
 ## 文件结构
 
-```
+```text
 claude-handover/
 ├── .claude-plugin/
 │   ├── plugin.json
@@ -166,5 +262,5 @@ claude-handover/
 
 ## 许可
 
-- 代码和 skill 文件（`skills/`、`hooks/`、`.claude-plugin/`）：MIT，见 [LICENSE](LICENSE)。基于 [vmihalis/claude-handover](https://github.com/vmihalis/claude-handover)。
-- 文档（两份 README）：[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，见 [LICENSE-docs](LICENSE-docs)。转载或改写时，请署名 yangchenghan2515、附上本仓库链接，并注明改了哪些地方。
+- **代码和 skill 文件**（`skills/`、`hooks/`、`.claude-plugin/`）：MIT，见 [LICENSE](LICENSE)。基于 [vmihalis/claude-handover](https://github.com/vmihalis/claude-handover)。
+- **文档**（`README.md`、`README.zh-CN.md`）：[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，见 [LICENSE-docs](LICENSE-docs)。转载或改写时，请署名 `yangchenghan2515`、附上本仓库链接，并注明改了哪些地方。

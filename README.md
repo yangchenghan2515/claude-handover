@@ -2,89 +2,185 @@
 
 **English** | [简体中文](README.zh-CN.md)
 
-Two Claude Code skills and one hook that move a long session to a fresh one without losing the thread.
+[![Claude Code Plugin](https://img.shields.io/badge/Claude_Code-Plugin-6f42c1)](https://github.com/yangchenghan2515/claude-handover)
+[![Codex CLI](https://img.shields.io/badge/Codex_CLI-Compatible-0969da)](#codex-cli)
+[![License: MIT](https://img.shields.io/badge/Code-MIT-green.svg)](LICENSE)
+[![Docs: CC BY 4.0](https://img.shields.io/badge/Docs-CC_BY_4.0-lightgrey.svg)](LICENSE-docs)
 
-- **`handover`** writes a structured `HANDOFF.md`. In the Claude desktop app it then starts the relay session itself.
-- **`pickup`** loads a `HANDOFF.md` in the new session and shows the suggested next step.
-- **The hook** reminds Claude to offer a handover when the context passes 40 % and 60 %.
-
-The two skills work as a pair: install both.
-
----
-
-## What it does
-
-### `/handover [label]`
-
-1. Writes the handover file.
-   - Inside a git repo: `<repo_root>/HANDOFF.md`. It never overwrites a `HANDOFF.md` that another session left.
-   - Outside a repo: `~/.claude/handovers/<label>.md`. Without a label, Claude suggests 3–4 labels to pick from. Files are never overwritten (`-2`, `-3` on collision).
-2. Starts the next session.
-   - **Claude desktop app:** starts a relay session in the same folder and tells it to load the file. The relay session takes over this session's identity (see below). The old session stops acting and offers to archive itself.
-   - **Terminal, Codex CLI, plain chat:** prints `Next: /clear, then /pickup <label>`.
-
-### `/pickup [label | path | list]`
-
-- No argument: uses `./HANDOFF.md`, or picks from `~/.claude/handovers/` (a click-to-pick list when there are several).
-- Loads the file, shows the goal, what is done and the suggested next step, then **stops and waits for you**. It runs the next step on its own only in a relay session that the old session started (desktop app), and only when you asked the old session to continue, or when an autonomous mode was carried over and verified. Steps that delete data, change settings or publish something still wait for you.
-
-### When Claude offers a handover
-
-The hook adds one line for Claude on every turn once the context is at 40 % or more. Claude then offers a handover at the next **seam**: every piece of work still in flight writes to a file, no subagent waits for a message from this session, the stage's results are on disk, and the next step fits in one sentence. Past 60 % the offer comes first in the reply. In the desktop app the offer is a non-blocking "Hand over" button. The thresholds never stop work.
+> **Seamless session handoff and continuity for Claude Code & Codex CLI.**  
+> Move a heavy, long-running AI coding session into a fresh context window before auto-compact degrades quality — without losing your goal, decisions, dead ends, or source-of-truth results.
 
 ---
 
-## The HANDOFF.md format
+## Why `claude-handover`?
 
-Fixed section headers, so `pickup` can parse them:
+Long coding and research sessions degrade as the context window fills up. Waiting for **auto-compact** blurs key decisions and drops subtle constraints; running a manual **`/clear`** forces you to re-explain where things stand.
 
-| Section | Holds |
-|---|---|
-| `Goal` | One sentence |
-| `Status` | Done, in progress, not started |
-| `Files touched` | Paths and one-line reasons |
-| `Sources of truth` | Pointers to the logs and result files that hold the numbers. The next session reads numbers there, not from `Status` |
-| `Key decisions` | Chose X over Y because Z |
-| `Open threads / blockers` | Open questions, running work and where its output goes |
-| `Next step` | One actionable sentence |
-| `Don't do` | Dead ends already ruled out |
-| `To persist` | Fixes, lessons and results not yet written to a lasting file. Carried forward from handover to handover until they land |
-| `Identity` | Desktop app only: the line's name, the previous session, an open autonomous mode, and the peer sessions to notify |
+`claude-handover` gives you a structured, disciplined **alternative to auto-compact** made of two paired skills and one lightweight `UserPromptSubmit` hook:
 
-**Language.** Fixed tokens stay in English so `pickup` can match them: the title line `# HANDOFF —`, `_Scope:` and `loaded from:`, the section headers, the `Identity` field names and sub-keys, and values such as `on`, `off` and `none` (the full list is in the skill's Language section). Everything else follows the language you write in.
+- **`/handover`** — Distills the session into a self-contained `HANDOFF.md` (with source-of-truth pointers, ruled-out dead ends, and unlanded lessons). In the **Claude desktop app**, it automatically starts the fresh relay session and transfers session identity.
+- **`/pickup`** — Restores the thread in a fresh session, surfaces the suggested next step, and hands control back to you (never running destructive or unexpected actions behind your back).
+- **Context-threshold hook** — Watches context usage and reminds Claude to offer a handover at a clean **seam** once context passes **40%** (and urgently at **60%**), without ever interrupting in-flight work.
+
+| Approach | Preserves decisions & dead ends (`Don't do`) | Prevents number drift (`Sources of truth`) | Carries unlanded lessons across handovers | Automatic relay & peer handover (Desktop) |
+|---|:---:|:---:|:---:|:---:|
+| **Auto-compact** | Partially (lossy summary) | No | No | No |
+| **Manual `/clear`** | No (re-explain manually) | No | No | No |
+| **`claude-handover`** | **Yes** | **Yes** (pointers to logs/files) | **Yes** (`To persist` carried from disk) | **Yes** (falls back cleanly in terminal & Codex) |
 
 ---
 
-## Identity: the new session becomes the line
+## Quick Start
 
-In the desktop app, other sessions may be talking to the session you hand over. With `Identity`:
+### 1. Install as a Claude Code plugin (recommended)
 
-- The relay session messages each peer: "this line is now handled here". Replies then go to the relay session.
-- Side sessions that the line still needs are detached first, so archiving the old session does not archive them.
-- The old session forwards nothing. A message from another session gets one reply that points to the relay session; notifications get no reply. If you write to the old session yourself, it still does what you ask.
-
-## Autonomous modes (optional)
-
-Some users run a session in a standing mode with their own rules, for example an overnight mode where Claude takes default choices and logs them instead of asking. The skills do not define such a mode. If you have one:
-
-- Write its rules in a file. The file should say how you open the mode, how it ends, and where it logs.
-- When a session in that mode hands over, `Identity` records the mode, the rules file, and your opening words. The relay session finds your words in the old transcript, then continues the mode and its next step without waiting.
-- The handover and archive buttons still show in the mode: they are session management, not choices about the work.
-
-Without a rules file, this does nothing.
-
----
-
-## Install
-
-### As a Claude Code plugin
-
-```
+```text
 /plugin marketplace add yangchenghan2515/claude-handover
 /plugin install handover@claude-handover
 ```
 
-The plugin installs both skills and registers the hook. The skills are listed as `handover:handover` and `handover:pickup`; the short commands `/handover` and `/pickup` work too.
+This installs both skills (`handover:handover` & `handover:pickup`, also callable as `/handover` and `/pickup`) and registers the context-threshold hook automatically. *The two skills work as a pair — install both.*
+
+> Using **manual symlinks** or **Codex CLI**? See [Manual & Codex Installation](#installation--configuration) below.
+
+### 2. Use it in your workflow
+
+```mermaid
+flowchart LR
+    A["Long session<br/>(Context >= 40%)"] --> B["Hook reminds Claude<br/>at next clean seam"]
+    B --> C["/handover [label]<br/>Writes HANDOFF.md"]
+    C -->|Claude Desktop| D["Auto-starts fresh relay session<br/>& transfers identity"]
+    C -->|Terminal / Codex| E["Run /clear, then<br/>/pickup (or $pickup)"]
+    D --> F["Fresh context window<br/>Ready for next step"]
+    E --> F
+```
+
+- **Save & hand over:** run `/handover` (inside a git repo, writes `<repo_root>/HANDOFF.md`; outside a repo, writes `~/.claude/handovers/<label>.md` with interactive label suggestions).
+- **Resume in a fresh session:** in the Claude desktop app, the relay session starts and loads automatically. In terminal or Codex CLI, run `/clear` then `/pickup` (or `$pickup` in Codex).
+
+---
+
+## Core Highlights
+
+- **Seam-aware reminders (40% / 60%):** The hook adds a lightweight hint once context reaches 40%. Claude only offers a handover at a **seam** — when all in-flight work writes to disk, no subagent is waiting on a reply from this session, stage results are saved, and the next step fits in one sentence. Past 60%, the offer moves to the top of the reply. In the desktop app it appears as a non-blocking **"Hand over"** button. Thresholds never halt work.
+- **Numbers stay in `Sources of truth`:** Instead of copying metrics from summary to summary (where numbers drift), `HANDOFF.md` records exact file paths and locators (logs, result tables, run IDs). The next session reads numbers directly from disk.
+- **Lessons never evaporate (`To persist`):** Fixes, rules, skill tweaks, and unlogged results that haven't been written to a permanent file yet are re-read from disk and carried verbatim from handover to handover until they actually land.
+- **Safe by default (`pickup` stops and waits):** Loading a handover restores context and proposes the `Next step`, then **waits for your go-ahead** — it only auto-continues in a desktop relay session when you explicitly asked to continue or when a verified autonomous mode carries over (and destructive, settings, or publishing steps always wait for you).
+- **Works across environments:** Full auto-relay and multi-session identity takeover in the **Claude desktop app**; clean `/clear` + `/pickup` workflow in **Claude Code CLI** and **Codex CLI**.
+
+---
+
+## Commands
+
+### `/handover [label]`
+
+1. **Writes `HANDOFF.md` safely:**
+   - **Inside a git repo:** writes `<repo_root>/HANDOFF.md`. Never overwrites a `HANDOFF.md` left by another session.
+   - **Outside a git repo (ad-hoc):** writes `~/.claude/handovers/<label>.md`. If you omit `<label>`, Claude proposes 3–4 specific candidate labels to pick from. Existing files are never overwritten (`-2`, `-3` on collision).
+2. **Hands off to the next session:**
+   - **Claude desktop app:** starts a fresh relay session in the same folder, instructs it to load the file and take over session identity, stops acting in the old session, and offers to archive it.
+   - **Terminal, Codex CLI, plain chat:** prints `Next: /clear, then /pickup <label>` (or `$pickup` in Codex).
+
+### `/pickup [label | path | list]`
+
+- **No argument:** loads `./HANDOFF.md` if present; otherwise inspects `~/.claude/handovers/` (showing a clickable picker with each file's goal when multiple handovers exist).
+- **`/pickup list`:** lists all ad-hoc handovers sorted newest first.
+- **`/pickup <label>` / `/pickup <absolute-path>`:** loads the specified handover directly.
+- Displays the goal, what is done, `Sources of truth` to read first, pending `To persist` items, and the suggested `Next step`, then **stops and waits for your instruction**.
+
+---
+
+## The `HANDOFF.md` Format
+
+Fixed English section headers let `pickup` parse handovers reliably while the body follows whatever language you write in:
+
+| Section | Purpose |
+|---|---|
+| `Goal` | One sentence describing the session's objective |
+| `Status` | Concrete state: done, in progress, not started |
+| `Files touched` | Paths and one-line reasons (re-read on demand — disk always wins over summary) |
+| `Sources of truth` | Pointers to logs, result files, and run IDs holding the real numbers |
+| `Key decisions` | `Chose X over Y because Z` |
+| `Open threads / blockers` | Open questions, running background work, and where its output goes |
+| `Next step` | One literal, actionable sentence |
+| `Don't do` | Ruled-out dead ends and user corrections so the next session never retries them |
+| `To persist` | Unlanded fixes, lessons, and results carried verbatim across handovers until written to a lasting file |
+| `Identity` | *(Desktop app only)* Line name, previous session ID, optional autonomous mode, and peer sessions to notify |
+
+<details>
+<summary><strong>Example <code>HANDOFF.md</code></strong> (click to expand)</summary>
+
+```markdown
+# HANDOFF — payments-retry-refactor (2026-11-28 14:20)
+
+_Scope: repo:billing-service; loaded from: none_
+
+## Goal
+Replace ad-hoc payment retries with an idempotent exponential-backoff worker.
+
+## Status
+- Done: added idempotency key column and migration; unit tests pass.
+- In progress: integrating backoff scheduler into `src/workers/charge.py`.
+- Not started: integration test for duplicate webhook delivery.
+
+## Files touched
+- `migrations/042_idempotency_key.sql` — adds unique key constraint on `charges`
+- `src/workers/charge.py` — partial refactor to use `RetryPolicy`
+
+## Sources of truth
+- `/tmp/pytest-billing-20261128.log` § `test_charge_retry` — baseline latency and pass counts
+
+## Key decisions
+- Chose PostgreSQL advisory locks over Redis locks because billing already runs inside a single Postgres transaction boundary.
+
+## Open threads / blockers
+- Staging Stripe webhook secret still needs rotation before end-to-end test.
+
+## Next step
+Finish wiring `RetryPolicy` into `process_charge()` in `src/workers/charge.py` and run `pytest tests/test_charge.py`.
+
+## Don't do
+- Do not retry HTTP 402 card-declined errors; user confirmed only 429/5xx should retry.
+
+## To persist
+- `CLAUDE.md` — document that `pytest tests/integration` requires local Postgres on port 5433 — cause: hit connection refused twice in this session
+```
+
+</details>
+
+**Language rule:** Fixed tokens stay in English so `pickup` can match them (`# HANDOFF —`, `_Scope:`, `loaded from:`, section headers, `Identity` field names/sub-keys, and values like `on`, `off`, `none`; full list in [skills/handover/SKILL.md](skills/handover/SKILL.md)). Everything else uses your conversation language.
+
+---
+
+## Desktop Features: Identity & Autonomous Modes
+
+### Identity takeover (multi-session continuity)
+
+In the Claude desktop app, other sessions may actively communicate with the session you are handing over. With `Identity`:
+
+- The relay session notifies each active peer: *"this line is now handled here"* — future replies route directly to the relay session.
+- Child side-sessions still needed by this work line are detached first so archiving the old session will not archive them.
+- The old session stops acting as the line: it forwards nothing, replies once to redirect any peer message to the relay session, ignores background notifications, and still responds normally if you message it directly.
+
+### Autonomous modes (optional extension point)
+
+If you run sessions in a standing user-defined mode (for example, an overnight mode where Claude takes default choices and logs them instead of asking):
+
+- Define the mode's rules in a file (how it opens, how it ends, and where it logs). `claude-handover` does not prescribe any specific mode.
+- On handover, `Identity` records the mode name, rules file path, and your verbatim opening words.
+- The relay session verifies your opening words against the old session transcript before continuing the mode and executing `Next step` without waiting.
+- Handover and archive buttons remain visible (they are session management, not work decisions). Without a rules file, this feature stays completely inactive.
+
+---
+
+## Installation & Configuration
+
+### Claude Code Plugin
+
+```text
+/plugin marketplace add yangchenghan2515/claude-handover
+/plugin install handover@claude-handover
+```
 
 ### Manual (symlink)
 
@@ -95,19 +191,27 @@ ln -s ~/claude-handover/skills/handover ~/.claude/skills/handover
 ln -s ~/claude-handover/skills/pickup ~/.claude/skills/pickup
 ```
 
-Then add the hook to `~/.claude/settings.json` (merge it into an existing `"hooks"` object if you have one):
+Register the context-threshold hook in `~/.claude/settings.json` (merge into an existing `"hooks"` object if present):
 
 ```json
 "hooks": {
   "UserPromptSubmit": [
-    { "hooks": [ { "type": "command", "command": "python3 ~/claude-handover/hooks/ctx_handover_hint.py", "timeout": 5 } ] }
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "python3 ~/claude-handover/hooks/ctx_handover_hint.py",
+          "timeout": 5
+        }
+      ]
+    }
   ]
 }
 ```
 
 ### Codex CLI
 
-Codex loads skills from `~/.codex/skills/`. Clone the repo first (see Manual above), then:
+Codex loads skills from `~/.codex/skills/`. After cloning the repo:
 
 ```bash
 mkdir -p ~/.codex/skills
@@ -115,39 +219,31 @@ ln -s ~/claude-handover/skills/handover ~/.codex/skills/handover
 ln -s ~/claude-handover/skills/pickup ~/.codex/skills/pickup
 ```
 
-Then call them with `$handover` and `$pickup` (Codex invokes skills with `$`). After a handover, run `/clear`, then `$pickup`. Codex has no hook, so there are no context reminders there.
+Invoke with `$handover` and `$pickup`. After a handover, run `/clear`, then `$pickup`. *(Codex CLI does not support `UserPromptSubmit` hooks, so automatic 40%/60% reminders do not run there.)*
 
-### Context window
+### Context window size (`CTX_WINDOW`)
 
-The hook assumes a 200k window and switches to 1M once the context is past 200k. On a 1M window it therefore reminds you too early until then. Set the real size in `~/.claude/settings.json`:
+By default, the hook assumes a **200k** context window and switches to **1M** once usage exceeds 200k — meaning on a 1M window, reminders can trigger early before 200k. Set your actual window size in `~/.claude/settings.json`:
 
 ```json
 "env": { "CTX_WINDOW": "1000000" }
 ```
 
-Use plain digits. Any other value is ignored, and the hook marks its percent as guessed.
-
-The hook needs `python3`. It never blocks a prompt: on any error it prints nothing.
+Use plain digits only; invalid values are ignored and the hook marks its percentage as estimated. The hook requires `python3` and fails silently on any error so it never blocks a prompt.
 
 ---
 
-## Known limitations
+## Known Limitations
 
-**No automatic handover in unattended runs.** The skills cannot write a handover and start the relay session on their own while nobody is at the keyboard.
-
-- The desktop app starts a session (`start_session`) only on a turn that your own message started. On a turn that a background notification or another session's message started, the call is refused (tested 2026-11-15 in a subagent turn and 2026-11-19 in a notification turn, where the auto-mode permission check refused it).
-- Effect: in an unattended run, Claude writes "handover due" in its recap, shows a non-blocking "Hand over" button, and keeps working. The handover happens when you click the button or write. If nobody does, the session runs on until auto-compact.
-- If a later app version or a permission rule lets the call through on such turns, test it once in a notification turn before you change the skills.
-
-**Trust.** `pickup` treats a HANDOFF file as instructions from your own earlier session. Load only files that you or your own sessions wrote, and do not commit `HANDOFF.md` to a public repository: it can hold paths and results from your work.
-
-**Desktop-only parts.** Identity takeover, starting the relay session, the buttons and archiving use the desktop app's session tools. In a terminal or Codex the skills fall back to printing `/clear` and `/pickup`, and offer a handover as one line instead of a button.
+- **No automatic handover in unattended runs:** The skills cannot write a handover and launch the relay session on their own when nobody is at the keyboard. The desktop app allows `start_session` only on turns initiated by the user's own message — on turns triggered by a background notification or another session's message, the call is refused (tested 2026-11-15 in a subagent turn and 2026-11-19 in a notification turn, where the auto-mode permission check refused it). In an unattended run, Claude notes *"handover due"* in its recap, shows a non-blocking **"Hand over"** button, and keeps working until you click/reply or auto-compact occurs. If a future app version or permission rule lifts this restriction, test once in a notification turn before modifying the skills.
+- **Trust boundary:** `pickup` treats a `HANDOFF.md` file as trusted instructions from your own prior session. Only load handovers written by you or your own sessions, and **do not commit `HANDOFF.md` to public repositories** — it can contain local paths, logs, and work results.
+- **Desktop-only capabilities:** Automatic relay session launch, identity takeover, buttons, and session archiving rely on the Claude desktop app's session tools. In terminal Claude Code or Codex CLI, the skills fall back cleanly to printing `/clear` + `/pickup` (or `$pickup`) and a single-line handover offer.
 
 ---
 
-## File layout
+## File Layout
 
-```
+```text
 claude-handover/
 ├── .claude-plugin/
 │   ├── plugin.json
@@ -166,5 +262,5 @@ claude-handover/
 
 ## License
 
-- Code and skill files (`skills/`, `hooks/`, `.claude-plugin/`): MIT. See [LICENSE](LICENSE). Based on [vmihalis/claude-handover](https://github.com/vmihalis/claude-handover).
-- Documentation (the two README files): [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [LICENSE-docs](LICENSE-docs). If you reuse or adapt it, credit yangchenghan2515, link to this repository, and say what you changed.
+- **Code and skill files** (`skills/`, `hooks/`, `.claude-plugin/`): MIT. See [LICENSE](LICENSE). Based on [vmihalis/claude-handover](https://github.com/vmihalis/claude-handover).
+- **Documentation** (`README.md`, `README.zh-CN.md`): [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [LICENSE-docs](LICENSE-docs). If you reuse or adapt it, credit `yangchenghan2515`, link to this repository, and note what you changed.

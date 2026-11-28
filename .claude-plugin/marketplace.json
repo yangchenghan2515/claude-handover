@@ -1,12 +1,12 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "claude-handover",
-  "description": "Session handover for Claude Code: handover + pickup skills and a context-threshold hook",
+  "description": "Structured session handoff & context continuity for Claude Code and Codex CLI: handover + pickup skills and a 40%/60% context-threshold hook (auto-compact & /clear alternative)",
   "owner": { "name": "yangchenghan2515" },
   "plugins": [
     {
       "name": "handover",
-      "description": "handover writes HANDOFF.md and starts the relay session; pickup loads it; a hook reminds Claude at 40% / 60% context",
+      "description": "Move a long Claude Code session to a fresh context window without losing decisions, dead ends, or source-of-truth results: handover writes HANDOFF.md and auto-starts the desktop relay session; pickup restores it; a hook reminds Claude at 40% / 60% context",
       "category": "productivity",
       "source": "./",
       "homepage": "https://github.com/yangchenghan2515/claude-handover"
