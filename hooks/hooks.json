@@ -1,0 +1,16 @@
+{
+  "description": "Reminds Claude to offer a handover when the context passes 40% / 60%",
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/ctx_handover_hint.py\"",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}

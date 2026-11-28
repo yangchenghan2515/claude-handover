@@ -1,0 +1,13 @@
+{
+  "name": "handover",
+  "version": "2.0.0",
+  "description": "Hand a Claude Code session over to a fresh one without losing the thread. `handover` writes a structured HANDOFF.md and, in the desktop app, starts the relay session; `pickup` loads it. A hook reminds Claude to offer a handover at 40% / 60% context.",
+  "author": {
+    "name": "yangchenghan2515",
+    "url": "https://github.com/yangchenghan2515"
+  },
+  "homepage": "https://github.com/yangchenghan2515/claude-handover",
+  "repository": "https://github.com/yangchenghan2515/claude-handover",
+  "license": "MIT",
+  "keywords": ["handover", "handoff", "pickup", "session", "continuity", "context", "relay", "resume"]
+}
