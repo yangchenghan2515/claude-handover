@@ -4,8 +4,7 @@
 
 [![Claude Code Plugin](https://img.shields.io/badge/Claude_Code-Plugin-6f42c1)](https://github.com/yangchenghan2515/claude-handover)
 [![Codex CLI](https://img.shields.io/badge/Codex_CLI-Compatible-0969da)](#codex-cli)
-[![License: MIT](https://img.shields.io/badge/Code-MIT-green.svg)](LICENSE)
-[![Docs: CC BY 4.0](https://img.shields.io/badge/Docs-CC_BY_4.0-lightgrey.svg)](LICENSE-docs)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 > **面向 Claude Code 与 Codex CLI 的一键无损会话交接与上下文续接方案。**  
 > 在上下文变重、自动压缩（auto-compact）导致失忆之前，把正在进行的长会话完整接力到一个干净的新会话——不丢目标、不丢决策理由、不踩排过的坑，也不丢实验数据和待落盘经验。**在 Claude 桌面版中，甚至不需要手动输入 `/handover` 或 `/pickup`，点一下按钮即可完成整套交接。**
@@ -258,12 +257,14 @@ claude-handover/
 │   ├── handover/SKILL.md
 │   └── pickup/SKILL.md
 ├── LICENSE
-├── LICENSE-docs
+├── LICENSE-MIT
+├── NOTICE
 ├── README.md
 └── README.zh-CN.md
 ```
 
 ## 许可
 
-- **代码和 skill 文件**（`skills/`、`hooks/`、`.claude-plugin/`）：MIT，见 [LICENSE](LICENSE)。基于 [vmihalis/claude-handover](https://github.com/vmihalis/claude-handover)。
-- **文档**（`README.md`、`README.zh-CN.md`）：[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)，见 [LICENSE-docs](LICENSE-docs)。转载或改写时，请署名 `yangchenghan2515`、附上本仓库链接，并注明改了哪些地方。
+- **本仓库**（代码、skill 文件和文档）：[Apache License 2.0](LICENSE)，Copyright 2026 `yangchenghan2515`。
+- **上游部分**：`skills/handover/SKILL.md` 和 `skills/pickup/SKILL.md` 有部分内容来自 [vmihalis/claude-handover](https://github.com/vmihalis/claude-handover)，Copyright (c) 2026 Michalis Vasileiadis，按 MIT 许可，见 [LICENSE-MIT](LICENSE-MIT)。这两个文件标 `SPDX-License-Identifier: Apache-2.0 AND MIT`。
+- **再分发本作品或修改版时**：保留 [NOTICE](NOTICE)、[LICENSE-MIT](LICENSE-MIT)，以及每个文件开头的版权行和 SPDX 行。这是 Apache-2.0 第 4(c)、4(d) 条的要求。

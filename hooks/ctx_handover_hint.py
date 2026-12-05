@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# Copyright 2026 yangchenghan2515
+# SPDX-License-Identifier: Apache-2.0
 """UserPromptSubmit hook of the handover plugin.
 
 When this session's context passes 40 % / 60 %, it adds one line for Claude

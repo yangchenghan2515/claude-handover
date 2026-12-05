@@ -4,8 +4,7 @@
 
 [![Claude Code Plugin](https://img.shields.io/badge/Claude_Code-Plugin-6f42c1)](https://github.com/yangchenghan2515/claude-handover)
 [![Codex CLI](https://img.shields.io/badge/Codex_CLI-Compatible-0969da)](#codex-cli)
-[![License: MIT](https://img.shields.io/badge/Code-MIT-green.svg)](LICENSE)
-[![Docs: CC BY 4.0](https://img.shields.io/badge/Docs-CC_BY_4.0-lightgrey.svg)](LICENSE-docs)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 > **Seamless, one-click session handoff and continuity for Claude Code & Codex CLI.**  
 > Move a heavy, long-running AI coding session into a fresh context window before auto-compact degrades quality — without losing your goal, decisions, dead ends, or source-of-truth results. **In the Claude desktop app, you don't even have to type `/handover` or `/pickup` — just click one button.**
@@ -258,12 +257,14 @@ claude-handover/
 │   ├── handover/SKILL.md
 │   └── pickup/SKILL.md
 ├── LICENSE
-├── LICENSE-docs
+├── LICENSE-MIT
+├── NOTICE
 ├── README.md
 └── README.zh-CN.md
 ```
 
 ## License
 
-- **Code and skill files** (`skills/`, `hooks/`, `.claude-plugin/`): MIT. See [LICENSE](LICENSE). Based on [vmihalis/claude-handover](https://github.com/vmihalis/claude-handover).
-- **Documentation** (`README.md`, `README.zh-CN.md`): [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See [LICENSE-docs](LICENSE-docs). If you reuse or adapt it, credit `yangchenghan2515`, link to this repository, and note what you changed.
+- **This repository** (code, skill files and documentation): [Apache License 2.0](LICENSE), Copyright 2026 `yangchenghan2515`.
+- **Upstream portions:** parts of `skills/handover/SKILL.md` and `skills/pickup/SKILL.md` come from [vmihalis/claude-handover](https://github.com/vmihalis/claude-handover), Copyright (c) 2026 Michalis Vasileiadis, under the MIT License. See [LICENSE-MIT](LICENSE-MIT). Those two files carry `SPDX-License-Identifier: Apache-2.0 AND MIT`.
+- **If you redistribute this work or a modified version:** keep [NOTICE](NOTICE), [LICENSE-MIT](LICENSE-MIT), and the copyright and SPDX lines at the top of each file. Apache-2.0 sections 4(c) and 4(d) require this.

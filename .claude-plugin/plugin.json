@@ -8,7 +8,7 @@
   },
   "homepage": "https://github.com/yangchenghan2515/claude-handover",
   "repository": "https://github.com/yangchenghan2515/claude-handover",
-  "license": "MIT",
+  "license": "Apache-2.0 AND MIT",
   "keywords": [
     "claude-code",
     "claude-code-skill",

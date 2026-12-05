@@ -1,4 +1,7 @@
 ---
+# Copyright 2026 Michalis Vasileiadis
+# Copyright 2026 yangchenghan2515
+# SPDX-License-Identifier: Apache-2.0 AND MIT
 name: handover
 description: Save session progress to a HANDOFF markdown, then start a fresh session that picks it up (Claude desktop app) or print the /pickup command that resumes it (terminal, Codex). Use before /clear, when context is getting heavy, when a context reminder says a handover is due, or when pausing work. Works for repo-scoped and non-repo sessions; for a non-repo session without a label it first offers 3–4 label suggestions. The next session loads the file with the pickup skill. 中文触发：交接、写交接、handover、上下文快满了、换个新会话接着做。
 metadata:
@@ -17,7 +20,7 @@ Keep these tokens exactly as written, because `pickup` and later handovers match
 ## When to hand over
 
 Hand over at a **seam**: a moment when all four are true.
-- Every piece of work still in flight (subagent, background command, side session) writes its output to a file, and you can list that file in `Open threads / blockers`. A review in flight: note there that its re-review needs a new reviewer, since the successor cannot message this session's subagents.
+- Every piece of work still in flight (subagent, background command, side session) writes its output to a file, and you can list that file in `Open threads / blockers`. A review in flight: note there that its re-review needs a new reviewer, since the successor cannot message this session's subagents. A brief that lets a subagent put its report in its final reply when it cannot write the file does not meet this: that reply reaches only this session. Wait for such a subagent to hand back and save its reply to the file yourself, or name it in `Open threads / blockers` as work the successor dispatches again.
 - No subagent in flight still needs a message from this line. A subagent needs one when it waits for an answer, or when pending work will change its task: an unmerged review, an unfinished design revision, a user decision it depends on. A subagent that runs to its end without input does not block the seam. Wait until a blocking subagent hands back; past the threshold, name it in the reply and give no handover button yet. If the user asks for the handover anyway, hand over and write in `Open threads / blockers` what the subagent still needs; the user can relay it through this session (path A step 6).
 - The results and decisions of the current stage are on disk (logs, decision tables, review reports).
 - The next action fits in one sentence (the future `Next step`).
