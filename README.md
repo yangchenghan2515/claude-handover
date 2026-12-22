@@ -7,7 +7,7 @@
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 > **Seamless, one-click session handoff and continuity for Claude Code & Codex CLI.**  
-> Move a heavy, long-running AI coding session into a fresh context window before auto-compact degrades quality — without losing your goal, decisions, dead ends, or source-of-truth results. **In the Claude desktop app, you don't even have to type `/handover` or `/pickup` — just click one button.**
+> Move a heavy, long-running AI coding session into a fresh context window before auto-compact degrades quality — without losing your goal, decisions, dead ends, or source-of-truth results. **In the Claude desktop app, you don't even have to type `/handover` or `/pickup` — just click one button.** Before the old session is archived, an optional [**confirmation card**](#confirmation-card-before-archiving) can show what is unfinished and what still needs your decision.
 
 ---
 
@@ -20,6 +20,7 @@ Long coding and research sessions degrade as the context window fills up. Waitin
 - **One-click handover in Claude Desktop (no commands to type)** — Once context passes 40% at a clean seam, Claude surfaces a non-blocking **"Hand over"** button. One click writes `HANDOFF.md`, launches a fresh relay session, loads the handover automatically, and transfers session identity — you never need to type `/handover`, `/clear`, or `/pickup`.
 - **`/handover`** — Distills the session into a self-contained `HANDOFF.md` (with source-of-truth pointers, ruled-out dead ends, and unlanded lessons). Also callable manually anytime.
 - **`/pickup`** — Restores the thread in a fresh session, surfaces the suggested next step, and hands control back to you (auto-run in desktop relay sessions; one command in terminal & Codex CLI).
+- **Confirmation card before archiving (optional)** — Before the old session is archived, one card lists what was achieved, what was not tested, and which default choices still need your OK. Enable it with one short rule: see [Confirmation Card Before Archiving](#confirmation-card-before-archiving).
 - **Context-threshold hook** — Watches context usage and reminds Claude to offer a handover at a clean **seam** once context passes **40%** (and urgently at **60%**), without ever interrupting in-flight work.
 
 | Approach | Preserves decisions & dead ends (`Don't do`) | Prevents number drift (`Sources of truth`) | Carries unlanded lessons across handovers | Zero-command one-click relay (Desktop) |
@@ -61,12 +62,51 @@ flowchart LR
 
 ---
 
+## Confirmation Card Before Archiving
+
+Once a session is archived, anything that existed only in the chat is easy to forget: parts that were never tested, defaults Claude chose for you, files not yet committed. The confirmation card lets you check these in half a minute before you click **"Archive"**.
+
+**Example:**
+
+> **Confirmation card**
+>
+> **Main line:** Replace ad-hoc payment retries with an idempotent worker. The code is written and unit tests pass; 【2】 continues with the integration test.
+>
+> **Goal vs. actual**
+> - Asked: retries must never charge twice.
+> - Done: duplicate requests are blocked by the idempotency key.
+> - Not tested: duplicate webhook delivery.
+>
+> **Your decisions**
+> - The retry limit uses a default of 5, which you have not confirmed.
+>
+> **Other**
+> - `src/workers/charge.py` is not committed yet.
+
+**Enable it:** the plugin does not ship a card of its own; without one defined, the handover skips this step. Add this to `~/.claude/CLAUDE.md` and adapt it as you like:
+
+```markdown
+## Confirmation card before archiving
+Before offering to archive a session, or when I say "confirmation card", print a card:
+- Main line: what this session set out to do, what it achieved, who continues it
+- Goal vs. actual: what was asked, what was done, what was not tested
+- Your decisions: defaults Claude chose for me that I have not confirmed yet
+- Other: uncommitted files, open questions, anything missing from the handover file
+Check `git status`, background tasks and the handover file first; do not write it from memory.
+```
+
+In the Claude desktop app, `/handover` prints the card after it starts the relay session and before it offers the **"Archive"** button.
+
+---
+
 ## Core Highlights
 
 - **One-click handover in Claude Desktop (no commands to memorize):** You never have to type `/handover`, `/clear`, or `/pickup` in the desktop app. When a seam arrives past 40% context, just click the non-blocking **"Hand over"** button — writing `HANDOFF.md`, spinning up the fresh relay session, loading context, and transferring identity all happen automatically.
 - **Seam-aware reminders (40% / 60%):** The hook adds a lightweight hint once context reaches 40%. Claude only offers a handover at a **seam** — when all in-flight work writes to disk, no subagent is waiting on a reply from this session, stage results are saved, and the next step fits in one sentence. Past 60%, the offer moves to the top of the reply. Thresholds never halt work.
 - **Numbers stay in `Sources of truth`:** Instead of copying metrics from summary to summary (where numbers drift), `HANDOFF.md` records exact file paths and locators (logs, result tables, run IDs). The next session reads numbers directly from disk.
 - **Lessons never evaporate (`To persist`):** Fixes, rules, skill tweaks, and unlogged results that haven't been written to a permanent file yet are re-read from disk and carried verbatim from handover to handover until they actually land.
+- **Open threads carry forward too:** Unfinished threads, including promises made to you, are copied from the previous handover file on disk. One is dropped only when it is done, cancelled, or moved elsewhere, and `Status` records why.
+- **Numbered relay sessions (`【N】`):** In the desktop app, the sessions of one work line are titled 【1】, 【2】, 【3】…, so the sidebar shows their order at a glance.
 - **Safe by default (`pickup` stops and waits):** Loading a handover restores context and proposes the `Next step`, then **waits for your go-ahead** — it only auto-continues in a desktop relay session when you explicitly asked to continue or when a verified autonomous mode carries over (and destructive, settings, or publishing steps always wait for you).
 - **Works across environments:** Full auto-relay and multi-session identity takeover in the **Claude desktop app**; clean `/clear` + `/pickup` workflow in **Claude Code CLI** and **Codex CLI**.
 
@@ -80,7 +120,7 @@ flowchart LR
    - **Inside a git repo:** writes `<repo_root>/HANDOFF.md`. Never overwrites a `HANDOFF.md` left by another session.
    - **Outside a git repo (ad-hoc):** writes `~/.claude/handovers/<label>.md`. If you omit `<label>`, Claude proposes 3–4 specific candidate labels to pick from. Existing files are never overwritten (`-2`, `-3` on collision).
 2. **Hands off to the next session:**
-   - **Claude desktop app:** starts a fresh relay session in the same folder, instructs it to load the file and take over session identity, stops acting in the old session, and offers to archive it.
+   - **Claude desktop app:** starts a fresh relay session in the same folder, instructs it to load the file and take over session identity, stops acting in the old session, and offers to archive it. The relay session is titled `【N+1】Relay: <label>`; an unnumbered old session is renamed to `【1】<title>`. If the app's session limit refuses the start, Claude shows a card instead, and the old session stays in charge until you click it.
    - **Terminal, Codex CLI, plain chat:** prints `Next: /clear, then /pickup <label>` (or `$pickup` in Codex).
 
 ### `/pickup [label | path | list]`
@@ -103,7 +143,7 @@ Fixed English section headers let `pickup` parse handovers reliably while the bo
 | `Files touched` | Paths and one-line reasons (re-read on demand — disk always wins over summary) |
 | `Sources of truth` | Pointers to logs, result files, and run IDs holding the real numbers |
 | `Key decisions` | `Chose X over Y because Z` |
-| `Open threads / blockers` | Open questions, running background work, and where its output goes |
+| `Open threads / blockers` | Open questions, promises, running background work, and where its output goes; unfinished ones are carried forward |
 | `Next step` | One literal, actionable sentence |
 | `Don't do` | Ruled-out dead ends and user corrections so the next session never retries them |
 | `To persist` | Unlanded fixes, lessons, and results carried verbatim across handovers until written to a lasting file |

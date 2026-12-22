@@ -150,6 +150,8 @@ _Scope: <`repo:<name>` or `adhoc` (non-repo session)>; loaded from: <absolute pa
 - **Carry forward from disk, not memory.** Before writing, re-read from disk the HANDOFF this session was loaded from (the `loaded from` path, and also, in a repo, the `HANDOFF.md` you are about to overwrite) and copy every item in its `To persist` that is still not landed, word for word, in whatever language it was written. Long sessions lose the list from context, so never copy it from memory. For an older file without this section, also take items it filed under other sections as skill/CLAUDE.md/memory improvement suggestions. Never summarize the list into "improvement suggestions pending" — the items themselves are what gets lost.
 - **Drop an item only when it has landed** — its target file already contains it, whether this session wrote it or you confirmed it on disk — or the user declined it. Record each drop in `Status` as "landed: <item> → <file> (<commit>)" or "declined: <item>", so a dropped item is told apart from a lost one.
 
+`Open threads / blockers` carries forward the same way: from that same re-read, copy every thread that is still unfinished, promises made to the user included. Drop one only when it is done, cancelled or handled by another session, and record the drop in `Status` as "closed: <thread> — <done | cancelled | moved to <session or file>>".
+
 ## Rules
 
 1. **Secrets exclusion.** No credentials, tokens, API keys, `.env`/`.ssh`/wallet content in HANDOFF.md.
@@ -169,35 +171,41 @@ Runs once the file is on disk. Pick the path by environment.
    - `initiation`: `"user_asked"`. `context`: `"fresh"` — the HANDOFF file is the context; a fork would carry this whole conversation along.
    - `use_worktree`: `false` — the new session must work in this same folder. An uncommitted `HANDOFF.md` and uncommitted edits do not exist in a new worktree.
    - Do not set `model`, `effort`, `cwd` or `permission_mode`: the successor continues the same work, so it inherits this session's.
-   - `title`: "Relay: <short task label>", under 60 characters — shorten the label if needed.
+   - `title`: "【N+1】Relay: <short task label>", under 60 characters with the prefix — shorten the label if needed. The prefix numbers the sessions of one line: the first session is 【1】, its successor 【2】, the next 【3】. Take N from this session's title (`mcp__ccd_session_mgmt__get_session` with `"self"`): if the title starts with `【<digits>】`, N is those digits; otherwise N is 1. Write the prefix with these full-width brackets and Arabic digits in every language.
    - `prompt`: pick one of these three, whole, and write it in the user's language. Keep the backticks around the path.
      - Default: "Use the pickup skill (it may be listed as `handover:pickup`) to load the handover file `<absolute path>` (the same as the user typing /pickup <absolute path>), and take over this line's identity from its Identity section (pickup step 3). After loading, stop as pickup normally does and wait for the user."
      - Autonomous mode `on`: "Use the pickup skill (it may be listed as `handover:pickup`) to load the handover file `<absolute path>` (the same as the user typing /pickup <absolute path>), and take over this line's identity from its Identity section (pickup step 3). The previous session was in the autonomous mode <name>, rules file `<rules path>`; the user's opening words are in the Identity section. If you verify them, continue the mode, show the loading summary, then carry out Next step; if you cannot, stop and wait for the user."
      - The user asked to keep going in the new session (e.g. `/handover <label> continue`, "keep going after the handover"), with or without an autonomous mode: take the matching template above and replace its last sentence with "In the previous session the user asked to continue Next step in the new session; their words: "<their words>". Show the loading summary, then carry it out." This sentence is what makes pickup carry out `Next step` without waiting. A standalone trailing word meaning "continue" is that instruction, not part of the label; a label that merely contains such a word (`continue-tuning-runs`) is just a label.
    - `background` (the tool refuses fewer than 80 characters): the file's `Goal` sentence, then "This is a relay session started by a handover from the previous session. The full state (done, decisions, don't-do items, items to persist) is in the handover file `<absolute path>`; the file and the disk are the source of truth."
+   - After the call succeeds: if this session's title does not start with `【<digits>】`, rename this session to "【1】<its current title>" with `mcp__ccd_session_mgmt__set_session_title` and `"self"`. If the app asks the user and they decline, or the call fails, go on without it.
 2. Call `mcp__ccd_session_mgmt__detach_session` with the new session's id. A session started from this one is archived together with it and reports back to it; the successor has to outlive this session. If the call fails (it is refused when this session works in a git worktree), add this line under the output block: "The new session still hangs under this one: archiving this session would archive it too, so keep this session for now."
 3. Detach the `child` peers too (only after step 1 succeeded: detach cannot be undone). Archiving this session also archives its side sessions that are idle, so a child the line still needs must leave first. A refused call (a fork or task chip the user placed, a shared worktree) is not an error; collect those names. Under the output block, list the sessions you detached in one line, so the user sees what left this session. Then stop this session's Monitors and scheduled wakeups with `TaskStop`; the successor sets them up again from `Open threads / blockers`.
-4. Decide whether to offer archiving. Do **not** offer it when any of these holds: step 2 or 3 left a session under this one; a peer still hangs under this session (a fork the user made from it, visible in `list_sessions {"linked": true}`); background work of this session is still running; or a side session of this session that is not a peer is still unfinished. In that case add under the output block: "Archiving this session would also archive: <names>. To keep one, use Detach to top level in the sidebar first." Otherwise offer it: the `archive` action in the desktop app's `wrap_up`, or, where that action is unavailable, a reply button "Archive" and `mcp__ccd_session_mgmt__archive_session` with `"self"` after the user clicks it. Never archive before the user agrees.
+4. Decide whether to offer archiving. Do **not** offer it when any of these holds: step 2 or 3 left a session under this one; a peer still hangs under this session (a fork the user made from it, visible in `list_sessions {"linked": true}`); background work of this session is still running; or a side session of this session that is not a peer is still unfinished. In that case add under the output block: "Archiving this session would also archive: <names>. To keep one, use Detach to top level in the sidebar first." Otherwise offer it. If the user's instructions define a check to run before archiving (for example a confirmation sheet), run it first and print its result before the output block. The offer is the `archive` action in the desktop app's `wrap_up`, or, where that action is unavailable, a reply button "Archive" and `mcp__ccd_session_mgmt__archive_session` with `"self"` after the user clicks it. Never archive before the user agrees.
 5. Call `wrap_up`, then print output variant A as the closing message, and end the turn.
 6. **After the handover this session does not act as the line.** It does not forward messages, start sessions or dispatch agents on its own.
    - A message from another session (a `cross-session-message`): reply to that sender once, in one line: "This line is now handled by "<new session title>" (<new session id>); please send to it instead." A second message from the same sender gets no reply. End the turn.
    - A notification or hand-back (a side session's turn ended, a task finished, a Monitor event, a subagent's `agent-message` report): no action and no reply, end the turn. A reply to a subagent would resume it.
    - The user's own message here: do what they ask. First remind them once that the line now lives in the new session and that this context stops at the handover. When the work changes the line's state, send the new session one message saying what changed.
 
-Use path B instead, plus one line giving the reason, when the start call is refused or fails, when the user said not to start a session, or when you invoked this skill on your own and the user did not ask for a handover.
+**Start refused by the app's session limit** (the error says how many sessions the app starts after each user message or lets work at once): do not retry.
+- Call `start_session` again with `initiation: "own_initiative"` and the same `title`, `prompt`, `background`, `context` and `use_worktree`. It shows a card; nothing runs until the user clicks it. Print output variant B with this `Next` line: "click the card "<the new session's title>" (or, in a new session, /pickup <absolute path>)". A `/pickup` the user types loads the file but does not take over the identity.
+- Until the successor runs, this session is still the line: write changes that arrive (a peer's new id, a result) into the HANDOFF file, and do not offer archiving.
+- When the app reports that the user started the card, rename this session as step 1 says, then continue from step 2 with the new session's id.
+
+Use path B instead, plus one line giving the reason, when the start call is refused for another reason or fails, when the card call is refused too, when the user said not to start a session, or when you invoked this skill on your own and the user did not ask for a handover.
 
 **B. Anywhere else** (Claude Code in a terminal, Codex CLI, plain chat) — print output variant B. The user runs `/clear` and `/pickup` themselves.
 
 ## Output to the user
 
-End with exactly one of these blocks, followed only by the one-line notes the section above asks for. The first word of each line (`HANDOFF written:`, `New session:`, `Autonomous mode:`, `Next:`) may stay in English; write the rest in the user's language.
+End with exactly one of these blocks, followed only by the one-line notes the section above asks for. The first word of each line (`HANDOFF written:`, `New session:`, `Autonomous mode:`, `Next:`) may stay in English; write the rest in the user's language. A pre-archive check from step 4 goes before the block.
 
 Variant A (a new session was started):
 
 ```
 HANDOFF written: <absolute path>
 
-New session: [Relay: <short task label>](#<new session id>) — loading the handover now.
+New session: [<the new session's title>](#<new session id>) — loading the handover now.
 Autonomous mode: <the new session continues <mode name> (to stop it, say so in the new session) | the new session does not continue <mode name>>
 ```
 (Print the `Autonomous mode` line only when this session was in an autonomous mode at some point.)
