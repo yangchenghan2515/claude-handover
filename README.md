@@ -104,7 +104,7 @@ In the Claude desktop app, `/handover` prints the card after it starts the relay
 - **One-click handover in Claude Desktop (no commands to memorize):** You never have to type `/handover`, `/clear`, or `/pickup` in the desktop app. When a seam arrives past 40% context, just click the non-blocking **"Hand over"** button — writing `HANDOFF.md`, spinning up the fresh relay session, loading context, and transferring identity all happen automatically.
 - **Seam-aware reminders (40% / 60%):** The hook adds a lightweight hint once context reaches 40%. Claude only offers a handover at a **seam** — when all in-flight work writes to disk, no subagent is waiting on a reply from this session, stage results are saved, and the next step fits in one sentence. Past 60%, the offer moves to the top of the reply. Thresholds never halt work.
 - **Numbers stay in `Sources of truth`:** Instead of copying metrics from summary to summary (where numbers drift), `HANDOFF.md` records exact file paths and locators (logs, result tables, run IDs). The next session reads numbers directly from disk.
-- **Lessons never evaporate (`To persist`):** Fixes, rules, skill tweaks, and unlogged results that haven't been written to a permanent file yet are re-read from disk and carried verbatim from handover to handover until they actually land.
+- **Lessons never evaporate (`To persist`):** Fixes, rules, skill tweaks, and unlogged results that haven't been written to a permanent file yet are re-read from disk and carried verbatim from handover to handover until they actually land. Each handover also lists them and offers a **"Land now"** button, so they get written instead of being passed along forever; nothing is written until you agree.
 - **Open threads carry forward too:** Unfinished threads, including promises made to you, are copied from the previous handover file on disk. One is dropped only when it is done, cancelled, or moved elsewhere, and `Status` records why.
 - **Numbered relay sessions (`【N】`):** In the desktop app, the sessions of one work line are titled 【1】, 【2】, 【3】…, so the sidebar shows their order at a glance.
 - **Safe by default (`pickup` stops and waits):** Loading a handover restores context and proposes the `Next step`, then **waits for your go-ahead** — it only auto-continues in a desktop relay session when you explicitly asked to continue or when a verified autonomous mode carries over (and destructive, settings, or publishing steps always wait for you).
@@ -122,6 +122,8 @@ In the Claude desktop app, `/handover` prints the card after it starts the relay
 2. **Hands off to the next session:**
    - **Claude desktop app:** starts a fresh relay session in the same folder, instructs it to load the file and take over session identity, stops acting in the old session, and offers to archive it. The relay session is titled `【N+1】Relay: <label>`; an unnumbered old session is renamed to `【1】<title>`. If the app's session limit refuses the start, Claude shows a card instead, and the old session stays in charge until you click it.
    - **Terminal, Codex CLI, plain chat:** prints `Next: /clear, then /pickup <label>` (or `$pickup` in Codex).
+
+3. **Offers to land what is still in `To persist`:** lists each item with its target file and cause. Click **"Land now"** (or reply "land" in a terminal, before `/clear`) and the current session writes them, commits, marks them as landed in the handover file, and tells the relay session. If you don't, the next session carries them as before.
 
 ### `/pickup [label | path | list]`
 
@@ -211,7 +213,7 @@ If you run sessions in a standing user-defined mode (for example, an overnight m
 - Define the mode's rules in a file (how it opens, how it ends, and where it logs). `claude-handover` does not prescribe any specific mode.
 - On handover, `Identity` records the mode name, rules file path, and your verbatim opening words.
 - The relay session verifies your opening words against the old session transcript before continuing the mode and executing `Next step` without waiting.
-- Handover and archive buttons remain visible (they are session management, not work decisions). Without a rules file, this feature stays completely inactive.
+- Handover, landing, and archive buttons remain visible (they are session management, not work decisions). Without a rules file, this feature stays completely inactive.
 
 ---
 

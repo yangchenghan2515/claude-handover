@@ -33,7 +33,7 @@ A new session can be started only on a turn that the user's own message started:
 
 Some users run a session in an **autonomous mode**: a standing mode the user opens with their own words, defined by a rules file of their own (for example an overnight mode in which Claude takes the default choice and logs it instead of asking). This skill does not define any such mode. It only carries an open mode over to the successor. A mode counts only when a rules file defines it and the user opened it for this session.
 
-- **Buttons.** If the mode's rules forbid asking the user, that covers choices about the work. The handover and archive buttons are session management: they ask nothing about the work and block nothing, so show them as usual.
+- **Buttons.** If the mode's rules forbid asking the user, that covers choices about the work. The handover, landing and archive buttons are session management: they ask nothing about the work and block nothing, so show them as usual.
 - **Carrying it over.** Record the mode in `Identity` (see below). The successor verifies the user's opening words and continues the mode. This session takes no more decisions under the mode after the handover.
 
 Without a rules file, `Autonomous mode` is `off` and nothing in this section applies.
@@ -180,25 +180,42 @@ Runs once the file is on disk. Pick the path by environment.
    - After the call succeeds: if this session's title does not start with `【<digits>】`, rename this session to "【1】<its current title>" with `mcp__ccd_session_mgmt__set_session_title` and `"self"`. If the app asks the user and they decline, or the call fails, go on without it.
 2. Call `mcp__ccd_session_mgmt__detach_session` with the new session's id. A session started from this one is archived together with it and reports back to it; the successor has to outlive this session. If the call fails (it is refused when this session works in a git worktree), add this line under the output block: "The new session still hangs under this one: archiving this session would archive it too, so keep this session for now."
 3. Detach the `child` peers too (only after step 1 succeeded: detach cannot be undone). Archiving this session also archives its side sessions that are idle, so a child the line still needs must leave first. A refused call (a fork or task chip the user placed, a shared worktree) is not an error; collect those names. Under the output block, list the sessions you detached in one line, so the user sees what left this session. Then stop this session's Monitors and scheduled wakeups with `TaskStop`; the successor sets them up again from `Open threads / blockers`.
-4. Decide whether to offer archiving. Do **not** offer it when any of these holds: step 2 or 3 left a session under this one; a peer still hangs under this session (a fork the user made from it, visible in `list_sessions {"linked": true}`); background work of this session is still running; or a side session of this session that is not a peer is still unfinished. In that case add under the output block: "Archiving this session would also archive: <names>. To keep one, use Detach to top level in the sidebar first." Otherwise offer it. If the user's instructions define a check to run before archiving (for example a confirmation sheet), run it first and print its result before the output block. The offer is the `archive` action in the desktop app's `wrap_up`, or, where that action is unavailable, a reply button "Archive" and `mcp__ccd_session_mgmt__archive_session` with `"self"` after the user clicks it. Never archive before the user agrees.
+4. If the file's `To persist` has items, prepare the landing offer (see **Offer to land `To persist` items**). Then decide whether to offer archiving; the landing offer does not depend on that decision. Do **not** offer archiving when any of these holds: step 2 or 3 left a session under this one; a peer still hangs under this session (a fork the user made from it, visible in `list_sessions {"linked": true}`); background work of this session is still running; or a side session of this session that is not a peer is still unfinished. In that case add under the output block: "Archiving this session would also archive: <names>. To keep one, use Detach to top level in the sidebar first." Otherwise offer it. If the user's instructions define a check to run before archiving (for example a confirmation sheet), run it first and print its result before the output block. The offer is the `archive` action in the desktop app's `wrap_up`, or, where that action is unavailable, a reply button "Archive" and `mcp__ccd_session_mgmt__archive_session` with `"self"` after the user clicks it. Never archive before the user agrees.
 5. Call `wrap_up`, then print output variant A as the closing message, and end the turn.
 6. **After the handover this session does not act as the line.** It does not forward messages, start sessions or dispatch agents on its own.
    - A message from another session (a `cross-session-message`): reply to that sender once, in one line: "This line is now handled by "<new session title>" (<new session id>); please send to it instead." A second message from the same sender gets no reply. End the turn.
    - A notification or hand-back (a side session's turn ended, a task finished, a Monitor event, a subagent's `agent-message` report): no action and no reply, end the turn. A reply to a subagent would resume it.
-   - The user's own message here: do what they ask. First remind them once that the line now lives in the new session and that this context stops at the handover. When the work changes the line's state, send the new session one message saying what changed.
+   - A click on the landing button, or a reply that asks for it: land the items as **Offer to land `To persist` items** says, without the reminder below.
+   - Any other message of the user's own here: do what they ask. First remind them once that the line now lives in the new session and that this context stops at the handover. When the work changes the line's state, send the new session one message saying what changed.
 
 **Start refused by the app's session limit** (the error says how many sessions the app starts after each user message or lets work at once): do not retry.
 - Call `start_session` again with `initiation: "own_initiative"` and the same `title`, `prompt`, `background`, `context` and `use_worktree`. It shows a card; nothing runs until the user clicks it. Print output variant B with this `Next` line: "click the card "<the new session's title>" (or, in a new session, /pickup <absolute path>)". A `/pickup` the user types loads the file but does not take over the identity.
-- Until the successor runs, this session is still the line: write changes that arrive (a peer's new id, a result) into the HANDOFF file, and do not offer archiving.
+- Until the successor runs, this session is still the line: write changes that arrive (a peer's new id, a result) into the HANDOFF file, and do not offer archiving. The landing offer still applies.
 - When the app reports that the user started the card, rename this session as step 1 says, then continue from step 2 with the new session's id.
 
 Use path B instead, plus one line giving the reason, when the start call is refused for another reason or fails, when the card call is refused too, when the user said not to start a session, or when you invoked this skill on your own and the user did not ask for a handover.
 
-**B. Anywhere else** (Claude Code in a terminal, Codex CLI, plain chat) — print output variant B. The user runs `/clear` and `/pickup` themselves.
+**B. Anywhere else** (Claude Code in a terminal, Codex CLI, plain chat) — print output variant B. The user runs `/clear` and `/pickup` themselves. `/clear` ends this conversation, so make the landing offer (next section) before the block.
+
+## Offer to land `To persist` items
+
+Carrying an item forward keeps it from getting lost, but nothing makes it land: without a question at the handover, it can pass from session to session unwritten. So whenever the file just written has items in `To persist`, inherited ones included, ask in the same turn. No items → skip this section.
+
+- **List every item**, one line each: what to write, to which file, and the cause. For an item marked "(target to be decided)", propose a target. The list goes under the output block in variant A, and before the block in variant B.
+- **Offer the button.** In `wrap_up`, without `blocked`, the first button is "Land now"; "Archive" comes second, only when path A step 4 allows it. Where there is no `wrap_up` (terminal, Codex), end the list with one line: "Reply "land" to have these written now, before you run /clear."
+- **Never land before the user agrees.** If they do not answer, nothing changes: the items stay in the file and the next session carries them.
+
+When the user agrees (to all items, or to the ones they name), this session does the writing:
+
+1. Re-read `To persist` in the HANDOFF file from disk; the next session may have changed the file since. Land only the agreed items that are still listed there, and check each target file first in case it already contains the item.
+2. Write each item to its target file. If the target is in a git repo, commit only the files you changed for this, unless the user's instructions say not to commit. The next session works in the same folder: if a target already holds uncommitted edits that are not yours, leave it uncommitted and say so. Never commit the HANDOFF file.
+3. In the HANDOFF file, remove each landed item from `To persist` (none left → `- none`) and record it in `Status` as "landed: <item> → <file> (<commit>)", or "(uncommitted)". An item the user declined is removed and recorded as "declined: <item>".
+4. If a next session was started, send it one message: which items landed, in which files and commits, and that it must not land them again.
+5. Report what landed and what did not. In path A, offer archiving now if step 4 allows it.
 
 ## Output to the user
 
-End with exactly one of these blocks, followed only by the one-line notes the section above asks for. The first word of each line (`HANDOFF written:`, `New session:`, `Autonomous mode:`, `Next:`) may stay in English; write the rest in the user's language. A pre-archive check from step 4 goes before the block.
+End with exactly one of these blocks, followed only by the one-line notes path A asks for and, in variant A, the `To persist` list of the landing offer. The first word of each line (`HANDOFF written:`, `New session:`, `Autonomous mode:`, `Next:`) may stay in English; write the rest in the user's language. A pre-archive check from step 4 goes before the block, and so does the landing offer in variant B.
 
 Variant A (a new session was started):
 
