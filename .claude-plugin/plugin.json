@@ -1,6 +1,6 @@
 {
   "name": "handover",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "One-click structured session handoff and continuity for Claude Code & Codex CLI — an alternative to auto-compact and manual /clear. In the Claude desktop app, click one 'Hand over' button (no typing /handover or /pickup) to write HANDOFF.md, launch a fresh relay session, and load it automatically; in terminal & Codex CLI, use /handover + /pickup; a UserPromptSubmit hook reminds Claude at 40% / 60% context.",
   "author": {
     "name": "yangchenghan2515",

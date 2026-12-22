@@ -67,6 +67,8 @@ flowchart LR
 - **Seam-aware reminders (40% / 60%):** The hook adds a lightweight hint once context reaches 40%. Claude only offers a handover at a **seam** — when all in-flight work writes to disk, no subagent is waiting on a reply from this session, stage results are saved, and the next step fits in one sentence. Past 60%, the offer moves to the top of the reply. Thresholds never halt work.
 - **Numbers stay in `Sources of truth`:** Instead of copying metrics from summary to summary (where numbers drift), `HANDOFF.md` records exact file paths and locators (logs, result tables, run IDs). The next session reads numbers directly from disk.
 - **Lessons never evaporate (`To persist`):** Fixes, rules, skill tweaks, and unlogged results that haven't been written to a permanent file yet are re-read from disk and carried verbatim from handover to handover until they actually land.
+- **Open threads carry forward too:** Unfinished threads, including promises made to you, are copied from the previous handover file on disk. One is dropped only when it is done, cancelled, or moved elsewhere, and `Status` records why.
+- **Numbered relay sessions (`【N】`):** In the desktop app, the sessions of one work line are titled 【1】, 【2】, 【3】…, so the sidebar shows their order at a glance.
 - **Safe by default (`pickup` stops and waits):** Loading a handover restores context and proposes the `Next step`, then **waits for your go-ahead** — it only auto-continues in a desktop relay session when you explicitly asked to continue or when a verified autonomous mode carries over (and destructive, settings, or publishing steps always wait for you).
 - **Works across environments:** Full auto-relay and multi-session identity takeover in the **Claude desktop app**; clean `/clear` + `/pickup` workflow in **Claude Code CLI** and **Codex CLI**.
 
@@ -80,7 +82,7 @@ flowchart LR
    - **Inside a git repo:** writes `<repo_root>/HANDOFF.md`. Never overwrites a `HANDOFF.md` left by another session.
    - **Outside a git repo (ad-hoc):** writes `~/.claude/handovers/<label>.md`. If you omit `<label>`, Claude proposes 3–4 specific candidate labels to pick from. Existing files are never overwritten (`-2`, `-3` on collision).
 2. **Hands off to the next session:**
-   - **Claude desktop app:** starts a fresh relay session in the same folder, instructs it to load the file and take over session identity, stops acting in the old session, and offers to archive it.
+   - **Claude desktop app:** starts a fresh relay session in the same folder, instructs it to load the file and take over session identity, stops acting in the old session, and offers to archive it. The relay session is titled `【N+1】Relay: <label>`; an unnumbered old session is renamed to `【1】<title>`. If the app's session limit refuses the start, Claude shows a card instead, and the old session stays in charge until you click it.
    - **Terminal, Codex CLI, plain chat:** prints `Next: /clear, then /pickup <label>` (or `$pickup` in Codex).
 
 ### `/pickup [label | path | list]`
@@ -103,7 +105,7 @@ Fixed English section headers let `pickup` parse handovers reliably while the bo
 | `Files touched` | Paths and one-line reasons (re-read on demand — disk always wins over summary) |
 | `Sources of truth` | Pointers to logs, result files, and run IDs holding the real numbers |
 | `Key decisions` | `Chose X over Y because Z` |
-| `Open threads / blockers` | Open questions, running background work, and where its output goes |
+| `Open threads / blockers` | Open questions, promises, running background work, and where its output goes; unfinished ones are carried forward |
 | `Next step` | One literal, actionable sentence |
 | `Don't do` | Ruled-out dead ends and user corrections so the next session never retries them |
 | `To persist` | Unlanded fixes, lessons, and results carried verbatim across handovers until written to a lasting file |
@@ -163,6 +165,19 @@ In the Claude desktop app, other sessions may actively communicate with the sess
 - The relay session notifies each active peer: *"this line is now handled here"* — future replies route directly to the relay session.
 - Child side-sessions still needed by this work line are detached first so archiving the old session will not archive them.
 - The old session stops acting as the line: it forwards nothing, replies once to redirect any peer message to the relay session, ignores background notifications, and still responds normally if you message it directly.
+
+### Pre-archive check (optional extension point)
+
+If your own instructions define a check to run before a session is archived, the handover runs it and prints the result before it offers the **"Archive"** button. The plugin ships no check of its own; without one, this step is skipped. To add one, put something like this in `~/.claude/CLAUDE.md`:
+
+```markdown
+## Before archiving a session
+Before offering to archive a session, print a confirmation sheet:
+- Main line: what this session set out to do, what it achieved, who continues it
+- Goal vs. actual: what was asked, what was done, what was not tested
+- Your decisions: defaults Claude chose for you that you have not confirmed yet
+- Other: uncommitted files, open questions, anything missing from the handover file
+```
 
 ### Autonomous modes (optional extension point)
 
