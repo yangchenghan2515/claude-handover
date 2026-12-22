@@ -7,7 +7,7 @@
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 
 > **Seamless, one-click session handoff and continuity for Claude Code & Codex CLI.**  
-> Move a heavy, long-running AI coding session into a fresh context window before auto-compact degrades quality — without losing your goal, decisions, dead ends, or source-of-truth results. **In the Claude desktop app, you don't even have to type `/handover` or `/pickup` — just click one button.**
+> Move a heavy, long-running AI coding session into a fresh context window before auto-compact degrades quality — without losing your goal, decisions, dead ends, or source-of-truth results. **In the Claude desktop app, you don't even have to type `/handover` or `/pickup` — just click one button.** Before the old session is archived, an optional [**confirmation card**](#confirmation-card-before-archiving) can show what is unfinished and what still needs your decision.
 
 ---
 
@@ -20,6 +20,7 @@ Long coding and research sessions degrade as the context window fills up. Waitin
 - **One-click handover in Claude Desktop (no commands to type)** — Once context passes 40% at a clean seam, Claude surfaces a non-blocking **"Hand over"** button. One click writes `HANDOFF.md`, launches a fresh relay session, loads the handover automatically, and transfers session identity — you never need to type `/handover`, `/clear`, or `/pickup`.
 - **`/handover`** — Distills the session into a self-contained `HANDOFF.md` (with source-of-truth pointers, ruled-out dead ends, and unlanded lessons). Also callable manually anytime.
 - **`/pickup`** — Restores the thread in a fresh session, surfaces the suggested next step, and hands control back to you (auto-run in desktop relay sessions; one command in terminal & Codex CLI).
+- **Confirmation card before archiving (optional)** — Before the old session is archived, one card lists what was achieved, what was not tested, and which default choices still need your OK. Enable it with one short rule: see [Confirmation Card Before Archiving](#confirmation-card-before-archiving).
 - **Context-threshold hook** — Watches context usage and reminds Claude to offer a handover at a clean **seam** once context passes **40%** (and urgently at **60%**), without ever interrupting in-flight work.
 
 | Approach | Preserves decisions & dead ends (`Don't do`) | Prevents number drift (`Sources of truth`) | Carries unlanded lessons across handovers | Zero-command one-click relay (Desktop) |
@@ -58,6 +59,43 @@ flowchart LR
 
 - **Claude Desktop (zero-command button flow):** You don't need to type `/handover` or `/pickup` at all. Once context passes 40% at a seam, Claude shows a non-blocking **"Hand over"** button — click it once, and Claude writes `HANDOFF.md`, opens the fresh relay session, loads the handover automatically, transfers identity, and offers an **"Archive"** button for the old session. *(You can still type `/handover` anytime if you want to hand over early.)*
 - **Terminal & Codex CLI:** Run `/handover` (writes `<repo_root>/HANDOFF.md` inside a git repo, or `~/.claude/handovers/<label>.md` outside with interactive label suggestions), then run `/clear` and `/pickup` (or `$handover` / `$pickup` in Codex).
+
+---
+
+## Confirmation Card Before Archiving
+
+Once a session is archived, anything that existed only in the chat is easy to forget: parts that were never tested, defaults Claude chose for you, files not yet committed. The confirmation card lets you check these in half a minute before you click **"Archive"**.
+
+**Example:**
+
+> **Confirmation card**
+>
+> **Main line:** Replace ad-hoc payment retries with an idempotent worker. The code is written and unit tests pass; 【2】 continues with the integration test.
+>
+> **Goal vs. actual**
+> - Asked: retries must never charge twice.
+> - Done: duplicate requests are blocked by the idempotency key.
+> - Not tested: duplicate webhook delivery.
+>
+> **Your decisions**
+> - The retry limit uses a default of 5, which you have not confirmed.
+>
+> **Other**
+> - `src/workers/charge.py` is not committed yet.
+
+**Enable it:** the plugin does not ship a card of its own; without one defined, the handover skips this step. Add this to `~/.claude/CLAUDE.md` and adapt it as you like:
+
+```markdown
+## Confirmation card before archiving
+Before offering to archive a session, or when I say "confirmation card", print a card:
+- Main line: what this session set out to do, what it achieved, who continues it
+- Goal vs. actual: what was asked, what was done, what was not tested
+- Your decisions: defaults Claude chose for me that I have not confirmed yet
+- Other: uncommitted files, open questions, anything missing from the handover file
+Check `git status`, background tasks and the handover file first; do not write it from memory.
+```
+
+In the Claude desktop app, `/handover` prints the card after it starts the relay session and before it offers the **"Archive"** button.
 
 ---
 
@@ -165,19 +203,6 @@ In the Claude desktop app, other sessions may actively communicate with the sess
 - The relay session notifies each active peer: *"this line is now handled here"* — future replies route directly to the relay session.
 - Child side-sessions still needed by this work line are detached first so archiving the old session will not archive them.
 - The old session stops acting as the line: it forwards nothing, replies once to redirect any peer message to the relay session, ignores background notifications, and still responds normally if you message it directly.
-
-### Pre-archive check (optional extension point)
-
-If your own instructions define a check to run before a session is archived, the handover runs it and prints the result before it offers the **"Archive"** button. The plugin ships no check of its own; without one, this step is skipped. To add one, put something like this in `~/.claude/CLAUDE.md`:
-
-```markdown
-## Before archiving a session
-Before offering to archive a session, print a confirmation sheet:
-- Main line: what this session set out to do, what it achieved, who continues it
-- Goal vs. actual: what was asked, what was done, what was not tested
-- Your decisions: defaults Claude chose for you that you have not confirmed yet
-- Other: uncommitted files, open questions, anything missing from the handover file
-```
 
 ### Autonomous modes (optional extension point)
 
