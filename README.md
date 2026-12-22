@@ -64,7 +64,7 @@ flowchart LR
 
 ## Confirmation Card Before Archiving
 
-Once a session is archived, anything that existed only in the chat is easy to forget: parts that were never tested, defaults Claude chose for you, files not yet committed. The confirmation card lets you check these in half a minute before you click **"Archive"**.
+Once a session is archived, anything that existed only in the chat is easy to forget: parts that were never tested, defaults Claude chose for you, lessons not yet written to a lasting file, files not yet committed. The confirmation card lets you check these in half a minute before you click **"Archive"**.
 
 **Example:**
 
@@ -80,6 +80,9 @@ Once a session is archived, anything that existed only in the chat is easy to fo
 > **Your decisions**
 > - The retry limit uses a default of 5, which you have not confirmed.
 >
+> **To persist**
+> - `CLAUDE.md`: say that `pytest tests/integration` needs a local Postgres on port 5433. Cause: connection refused twice in this session.
+>
 > **Other**
 > - `src/workers/charge.py` is not committed yet.
 
@@ -91,11 +94,15 @@ Before offering to archive a session, or when I say "confirmation card", print a
 - Main line: what this session set out to do, what it achieved, who continues it
 - Goal vs. actual: what was asked, what was done, what was not tested
 - Your decisions: defaults Claude chose for me that I have not confirmed yet
+- To persist: fixes and lessons from this session not yet written to a skill, CLAUDE.md, memory or rule file; for each, what to write, to which file, and the cause; write "none" if there are none
 - Other: uncommitted files, open questions, anything missing from the handover file
+When "To persist" has items, make "Land now" the first button and "Archive" the second; write nothing until I agree.
 Check `git status`, background tasks and the handover file first; do not write it from memory.
 ```
 
-In the Claude desktop app, `/handover` prints the card after it starts the relay session and before it offers the **"Archive"** button.
+In the Claude desktop app, `/handover` prints the card after it starts the relay session and before it offers the **"Archive"** button. New lessons the card turns up are added to `To persist` in the handover file, so they are kept even if you don't click **"Land now"**.
+
+A session archived without a handover has no handover file, so the card's "To persist" item is the last reminder before it is gone.
 
 ---
 
