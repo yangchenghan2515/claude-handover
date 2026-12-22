@@ -111,7 +111,7 @@ A session archived without a handover has no handover file, so the card's "To pe
 - **One-click handover in Claude Desktop (no commands to memorize):** You never have to type `/handover`, `/clear`, or `/pickup` in the desktop app. When a seam arrives past 40% context, just click the non-blocking **"Hand over"** button — writing `HANDOFF.md`, spinning up the fresh relay session, loading context, and transferring identity all happen automatically.
 - **Seam-aware reminders (40% / 60%):** The hook adds a lightweight hint once context reaches 40%. Claude only offers a handover at a **seam** — when all in-flight work writes to disk, no subagent is waiting on a reply from this session, stage results are saved, and the next step fits in one sentence. Past 60%, the offer moves to the top of the reply. Thresholds never halt work.
 - **Numbers stay in `Sources of truth`:** Instead of copying metrics from summary to summary (where numbers drift), `HANDOFF.md` records exact file paths and locators (logs, result tables, run IDs). The next session reads numbers directly from disk.
-- **Lessons never evaporate (`To persist`):** Fixes, rules, skill tweaks, and unlogged results that haven't been written to a permanent file yet are re-read from disk and carried verbatim from handover to handover until they actually land. Each handover also lists them and offers a **"Land now"** button, so they get written instead of being passed along forever; nothing is written until you agree.
+- **Lessons never evaporate (`To persist`):** Fixes, rules, skill tweaks, and unlogged results that haven't been written to a permanent file yet are re-read from disk and carried verbatim from handover to handover until they actually land. Each handover also lists them and offers to write them on the spot (a **"Land now"** button in the desktop app, a reply in a terminal), so they are not passed along forever; nothing is written until you agree.
 - **Open threads carry forward too:** Unfinished threads, including promises made to you, are copied from the previous handover file on disk. One is dropped only when it is done, cancelled, or moved elsewhere, and `Status` records why.
 - **Numbered relay sessions (`【N】`):** In the desktop app, the sessions of one work line are titled 【1】, 【2】, 【3】…, so the sidebar shows their order at a glance.
 - **Safe by default (`pickup` stops and waits):** Loading a handover restores context and proposes the `Next step`, then **waits for your go-ahead** — it only auto-continues in a desktop relay session when you explicitly asked to continue or when a verified autonomous mode carries over (and destructive, settings, or publishing steps always wait for you).
@@ -130,7 +130,7 @@ A session archived without a handover has no handover file, so the card's "To pe
    - **Claude desktop app:** starts a fresh relay session in the same folder, instructs it to load the file and take over session identity, stops acting in the old session, and offers to archive it. The relay session is titled `【N+1】Relay: <label>`; an unnumbered old session is renamed to `【1】<title>`. If the app's session limit refuses the start, Claude shows a card instead, and the old session stays in charge until you click it.
    - **Terminal, Codex CLI, plain chat:** prints `Next: /clear, then /pickup <label>` (or `$pickup` in Codex).
 
-3. **Offers to land what is still in `To persist`:** lists each item with its target file and cause. Click **"Land now"** (or reply "land" in a terminal, before `/clear`) and the current session writes them, commits, marks them as landed in the handover file, and tells the relay session. If you don't, the next session carries them as before.
+3. **Offers to land what is still in `To persist`, if anything:** lists each item with its target file and cause. In the desktop app, click **"Land now"**; in a terminal, reply "land" before `/clear`. The current session then writes them, commits, marks them as landed in the handover file, and tells the relay session. Your own rules for those files still apply, such as approving a diff first. An item you decline is recorded as declined and not asked about again. If you do nothing, the next session carries them as before.
 
 ### `/pickup [label | path | list]`
 
@@ -211,7 +211,7 @@ In the Claude desktop app, other sessions may actively communicate with the sess
 
 - The relay session notifies each active peer: *"this line is now handled here"* — future replies route directly to the relay session.
 - Child side-sessions still needed by this work line are detached first so archiving the old session will not archive them.
-- The old session stops acting as the line: it forwards nothing, replies once to redirect any peer message to the relay session, ignores background notifications, and still responds normally if you message it directly.
+- The old session stops acting as the line: it forwards nothing, replies once to redirect any peer message to the relay session, ignores background notifications, and still responds normally if you message it directly or click "Land now".
 
 ### Autonomous modes (optional extension point)
 
